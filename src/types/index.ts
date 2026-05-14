@@ -45,6 +45,55 @@ export interface TextSection {
   insertAfterToken?: string
 }
 
+/** Ein Mieter mit strukturierten Feldern */
+export interface Tenant {
+  id: string
+  firstName: string
+  lastName: string
+  address: string
+}
+
+/** Deckblatt-Daten des Mietvertrags */
+export interface CoverPage {
+  landlordName: string
+  landlordAddress: string
+  landlordLabel: string
+  contractTitle: string
+  tenants: Tenant[]
+}
+
+/** Typ eines Anhangs */
+export type AppendixType =
+  | 'widerruf'        // Widerrufsbelehrung
+  | 'dsgvo'           // Datenschutz-Einwilligung
+  | 'betrkv'          // Betriebskostenverordnung
+  | 'image'           // Bild/Plan (PNG, JPG, PDF)
+  | 'table'           // Inventar-Tabelle
+  | 'custom'          // Freier Anhang
+
+/** Zeile in einer Inventar-Tabelle */
+export interface TableRow {
+  id: string
+  cells: string[]
+}
+
+/** Ein Anhang zum Mietvertrag */
+export interface Appendix {
+  id: string
+  type: AppendixType
+  title: string
+  /** Freitext-Inhalt mit $$TOKEN-Unterstützung (für text-basierte Anhänge) */
+  content: string
+  /** Spalten-Header für type='table' */
+  tableHeaders: string[]
+  /** Zeilen für type='table' */
+  tableRows: TableRow[]
+  /** Base64-kodierter Dateiinhalt für type='image' */
+  fileDataUrl?: string
+  /** Originaldateiname für type='image' */
+  fileName?: string
+}
+
 /** Tiefste Ebene: aa), bb) oder i., ii. */
 export interface ContractSubSubItem {
   id: string
@@ -82,6 +131,8 @@ export interface Template {
   placeholders: Placeholder[]
   additionalSections: TextSection[]
   contractParagraphs: ContractParagraph[]
+  coverPage: CoverPage
+  appendices: Appendix[]
 }
 
 export interface DocumentDraft {
@@ -93,6 +144,8 @@ export interface DocumentDraft {
   values: Record<string, string>
   additionalSections: TextSection[]
   contractParagraphs: ContractParagraph[]
+  coverPage: CoverPage
+  appendices: Appendix[]
 }
 
 export interface UIState {
@@ -113,6 +166,7 @@ export interface AppState {
 export type ParseResult = {
   rawHtml: string
   placeholders: Placeholder[]
+  contractParagraphs: ContractParagraph[]
 }
 
 export type FormulaValidationResult = {

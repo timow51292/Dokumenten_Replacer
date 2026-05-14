@@ -7,6 +7,7 @@
 import mammoth from 'mammoth'
 import { ACCEPTED_SOURCE_EXTENSIONS, LIMITS, UI_MESSAGES } from '../constants'
 import { extractPlaceholders } from '../utils/placeholderUtils'
+import { extractContractParagraphs } from '../utils/contractUtils'
 import type { ParseResult } from '../types'
 
 /**
@@ -28,7 +29,14 @@ export async function parseSourceFile(file: File): Promise<ParseResult> {
   }
 
   const placeholders = extractPlaceholders(rawHtml)
-  return { rawHtml, placeholders }
+  const contractParagraphs = extractContractParagraphs(rawHtml)
+
+  // rawHtml wird ohne §-Paragraphen gespeichert, damit keine Dopplung entsteht
+  const cleanedHtml = contractParagraphs.length > 0
+    ? stripContractParagraphsFromHtml(rawHtml)
+    : rawHtml
+
+  return { rawHtml: cleanedHtml, placeholders, contractParagraphs }
 }
 
 /**
@@ -79,6 +87,28 @@ function validateFile(file: File): void {
 function getExtension(filename: string): string {
   const idx = filename.lastIndexOf('.')
   return idx >= 0 ? filename.slice(idx).toLowerCase() : ''
+}
+
+/**
+ * Entfernt alle Block-Elemente aus dem HTML, die §-Paragraphen enthalten.
+ * Wird aufgerufen wenn §-Erkennung erfolgreich war, um Dopplungen in der Vorschau zu vermeiden.
+ * @param html - Roh-HTML von mammoth
+ * @returns HTML ohne §-Blöcke
+ */
+function stripContractParagraphsFromHtml(html: string): string {
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(`<body>${html}</body>`, 'text/html')
+  const PARA_RE = /^§/u
+
+  // Elemente rückwärts entfernen, damit der Index stabil bleibt
+  const children = Array.from(doc.body.children)
+  for (let i = children.length - 1; i >= 0; i--) {
+    const text = (children[i].textContent ?? '').trim()
+    if (PARA_RE.test(text)) {
+      children[i].remove()
+    }
+  }
+  return doc.body.innerHTML
 }
 
 /**

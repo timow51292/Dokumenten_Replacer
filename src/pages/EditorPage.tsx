@@ -11,7 +11,7 @@ import { saveTemplate } from '../services/storageService'
 import { isFileSystemAccessSupported } from '../services/storageService'
 import { useAppContext } from '../store/AppContext'
 import { UI_MESSAGES } from '../constants'
-import type { Template, Placeholder } from '../types'
+import type { Template, Placeholder, ContractParagraph } from '../types'
 import { FileUploadZone } from '../components/editor/FileUploadZone'
 import { DocumentPreview } from '../components/editor/DocumentPreview'
 import { PlaceholderList } from '../components/editor/PlaceholderList'
@@ -27,6 +27,7 @@ export function EditorPage() {
 
   const [rawHtml, setRawHtml] = useState<string | null>(null)
   const [placeholders, setPlaceholders] = useState<Placeholder[]>([])
+  const [contractParagraphs, setContractParagraphs] = useState<ContractParagraph[]>([])
   const [templateName, setTemplateName] = useState('')
   const [sourceFileName, setSourceFileName] = useState('')
   const [isParsingFile, setIsParsingFile] = useState(false)
@@ -37,6 +38,7 @@ export function EditorPage() {
       const result = await parseSourceFile(file)
       setRawHtml(result.rawHtml)
       setPlaceholders(result.placeholders)
+      setContractParagraphs(result.contractParagraphs)
       setSourceFileName(file.name)
       console.log(`Datei geparst: ${file.name} — ${result.placeholders.length} Platzhalter gefunden`)
     } catch (err) {
@@ -63,7 +65,15 @@ export function EditorPage() {
       rawHtml,
       placeholders,
       additionalSections: [],
-      contractParagraphs: [],
+      contractParagraphs,
+      coverPage: {
+        landlordName: '',
+        landlordAddress: '',
+        landlordLabel: 'Vermieter',
+        contractTitle: 'Mietvertrag',
+        tenants: [],
+      },
+      appendices: [],
     }
 
     setLoading('Vorlage wird gespeichert...')

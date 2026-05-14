@@ -11,7 +11,7 @@ import { toDocx, toPdf } from '../services/exportService'
 import { resolveAllValues } from '../services/calculationService'
 import { useAppContext } from '../store/AppContext'
 import { UI_MESSAGES } from '../constants'
-import type { Template, TextSection, DocumentDraft, ContractParagraph } from '../types'
+import type { Template, TextSection, DocumentDraft, ContractParagraph, CoverPage, Appendix } from '../types'
 import { PlaceholderForm } from '../components/filler/PlaceholderForm'
 import { TextSectionEditor } from '../components/filler/TextSectionEditor'
 import { ContractParagraphEditor } from '../components/filler/ContractParagraphEditor'
@@ -19,6 +19,16 @@ import { FilledPreview } from '../components/filler/FilledPreview'
 import { ExportPanel } from '../components/filler/ExportPanel'
 import { Button } from '../components/common/Button'
 import { WarningBanner } from '../components/common/WarningBanner'
+
+type ActiveTab = 'felder' | 'paragraphen' | 'anhaenge'
+
+const DEFAULT_COVER_PAGE: CoverPage = {
+  landlordName: '',
+  landlordAddress: '',
+  landlordLabel: 'Vermieter',
+  contractTitle: 'Mietvertrag',
+  tenants: [],
+}
 
 /**
  * Befüller-Seite: lädt eine Vorlage, befüllt Platzhalter, exportiert das Ergebnis.
@@ -30,6 +40,9 @@ export function FillerPage() {
   const [values, setValues] = useState<Record<string, string>>({})
   const [additionalSections, setAdditionalSections] = useState<TextSection[]>([])
   const [contractParagraphs, setContractParagraphs] = useState<ContractParagraph[]>([])
+  const [coverPage, setCoverPage] = useState<CoverPage>(DEFAULT_COVER_PAGE)
+  const [appendices, setAppendices] = useState<Appendix[]>([])
+  const [activeTab, setActiveTab] = useState<ActiveTab>('felder')
   const [isExporting, setIsExporting] = useState(false)
 
   const previewRef = useRef<HTMLDivElement>(null)
@@ -54,6 +67,8 @@ export function FillerPage() {
       setValues(defaults)
       setAdditionalSections(loaded.additionalSections ?? [])
       setContractParagraphs(loaded.contractParagraphs ?? [])
+      setCoverPage(loaded.coverPage ?? DEFAULT_COVER_PAGE)
+      setAppendices(loaded.appendices ?? [])
       console.log(`Vorlage geladen: "${loaded.name}" — ${loaded.placeholders.length} Platzhalter`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Fehler beim Laden der Vorlage'
@@ -75,6 +90,8 @@ export function FillerPage() {
       values,
       additionalSections,
       contractParagraphs,
+      coverPage,
+      appendices,
     }
     setIsExporting(true)
     try {
@@ -127,7 +144,7 @@ export function FillerPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Dokument befüllen</h1>
         <p className="text-gray-500 mt-1 text-sm">Öffne eine gespeicherte Vorlage und fülle alle Felder aus.</p>
@@ -145,8 +162,13 @@ export function FillerPage() {
       )}
 
       {template && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <div className="space-y-6">
+        /* 40 % Editor-Panel links, 60 % Vorschau rechts */
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
+
+          {/* ── Linke Spalte: 40 % ── */}
+          <div className="xl:col-span-2 space-y-4">
+
+            {/* Header */}
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-gray-800">{template.name}</h2>
@@ -157,27 +179,65 @@ export function FillerPage() {
               </Button>
             </div>
 
-            <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-4">
-              <h3 className="text-sm font-semibold text-gray-700">Platzhalter</h3>
-              <PlaceholderForm
-                placeholders={template.placeholders}
-                values={values}
-                onChange={setValues}
-              />
+            {/* Tab-Navigation */}
+            <div className="flex border-b border-gray-200">
+              {(
+                [
+                  { id: 'felder', label: 'Platzhalter' },
+                  { id: 'paragraphen', label: '§§ Paragraphen' },
+                  { id: 'anhaenge', label: 'Anhänge' },
+                ] as { id: ActiveTab; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={[
+                    'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer',
+                    activeTab === tab.id
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700',
+                  ].join(' ')}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            <TextSectionEditor
-              sections={additionalSections}
-              onChange={setAdditionalSections}
-            />
+            {/* Tab-Inhalte */}
+            {activeTab === 'felder' && (
+              <div className="space-y-4">
+                <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-4">
+                  <h3 className="text-sm font-semibold text-gray-700">Platzhalter befüllen</h3>
+                  <PlaceholderForm
+                    placeholders={template.placeholders}
+                    values={values}
+                    onChange={setValues}
+                  />
+                </div>
+                <TextSectionEditor
+                  sections={additionalSections}
+                  onChange={setAdditionalSections}
+                />
+              </div>
+            )}
 
-            <ContractParagraphEditor
-              paragraphs={contractParagraphs}
-              onChange={setContractParagraphs}
-            />
+            {activeTab === 'paragraphen' && (
+              <ContractParagraphEditor
+                paragraphs={contractParagraphs}
+                onChange={setContractParagraphs}
+              />
+            )}
+
+            {activeTab === 'anhaenge' && (
+              <div className="border border-gray-200 rounded-lg p-4 bg-white">
+                <p className="text-sm text-gray-400 italic">Anhänge — folgt im nächsten Schritt.</p>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-4">
+          {/* ── Rechte Spalte: 60 % — sticky damit Vorschau beim Scrollen sichtbar bleibt ── */}
+          <div className="xl:col-span-3 space-y-4 xl:sticky xl:top-4">
             <FilledPreview
               ref={previewRef}
               template={template}

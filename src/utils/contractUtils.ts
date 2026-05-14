@@ -176,3 +176,99 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/\n/g, '<br>')
 }
+
+// ── §-Parser ──────────────────────────────────────────────────────────────────
+
+/**
+ * Analysiert einen rawHtml-String und extrahiert §-Paragraphen als ContractParagraph[].
+ *
+ * Erkennungsregeln:
+ *   §-Heading: <p> oder <h*> deren Textinhalt mit "§" beginnt
+ *   Klausel:   Text der mit "(1)", "(2)" beginnt
+ *   Sub-Item:  Text der mit "a)", "b)" beginnt (1–2 Buchstaben + ")")
+ *   Sub-Sub:   Text der mit "i.", "ii.", "iii." beginnt (römische Ziffer + ".")
+ *
+ * Alles was keiner dieser Strukturen entspricht, wird als freier Klauseltext
+ * der aktuellen Klausel angehängt.
+ *
+ * @param rawHtml - HTML-String von mammoth oder parseTxt
+ * @returns Erkannte Paragraphen; leeres Array wenn keine §-Marker gefunden
+ */
+export function extractContractParagraphs(rawHtml: string): ContractParagraph[] {
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(`<body>${rawHtml}</body>`, 'text/html')
+
+  // Alle Block-Elemente flach einsammeln
+  const blocks: string[] = []
+  for (const node of Array.from(doc.body.children)) {
+    const text = (node.textContent ?? '').trim()
+    if (text) blocks.push(text)
+  }
+
+  const paragraphs: ContractParagraph[] = []
+  let currentParagraph: ContractParagraph | null = null
+  let currentClause: ContractClause | null = null
+  let currentSubItem: ContractSubItem | null = null
+
+  const PARA_RE = /^§\s*\d*\s*(.*)/u
+  const CLAUSE_RE = /^\(\d+\)\s*(.*)/u
+  const SUBITEM_RE = /^([a-zäöü]{1,2})\)\s*(.*)/u
+  const SUBSUBITEM_RE = /^(i{1,3}|iv|vi{0,3}|ix|x{0,2}(?:i{0,3}|iv|vi{0,3}|ix)?)\.\s*(.*)/iu
+
+  function pushClause() {
+    if (currentParagraph && currentClause) {
+      currentParagraph.clauses.push(currentClause)
+    }
+  }
+
+  function pushSubItem() {
+    if (currentClause && currentSubItem) {
+      currentClause.subItems.push(currentSubItem)
+    }
+  }
+
+  for (const block of blocks) {
+    const paraMatch = PARA_RE.exec(block)
+    const clauseMatch = CLAUSE_RE.exec(block)
+    const subItemMatch = SUBITEM_RE.exec(block)
+    const subSubItemMatch = SUBSUBITEM_RE.exec(block)
+
+    if (paraMatch) {
+      // Offene Strukturen abschließen
+      pushSubItem()
+      currentSubItem = null
+      pushClause()
+      currentClause = null
+      if (currentParagraph) paragraphs.push(currentParagraph)
+
+      currentParagraph = { id: uuidv4(), title: paraMatch[1].trim(), clauses: [] }
+    } else if (clauseMatch && currentParagraph) {
+      pushSubItem()
+      currentSubItem = null
+      pushClause()
+
+      currentClause = { id: uuidv4(), content: clauseMatch[1].trim(), subItems: [] }
+    } else if (subItemMatch && currentClause) {
+      pushSubItem()
+
+      currentSubItem = { id: uuidv4(), content: subItemMatch[2].trim(), subSubItems: [] }
+    } else if (subSubItemMatch && currentSubItem) {
+      currentSubItem.subSubItems.push({ id: uuidv4(), content: subSubItemMatch[2].trim() })
+    } else if (currentClause) {
+      // Freitext → an aktuelle Klausel anhängen
+      currentClause.content = currentClause.content
+        ? `${currentClause.content} ${block}`
+        : block
+    } else if (currentParagraph) {
+      // Freitext vor erster Klausel → erste Klausel anlegen
+      currentClause = { id: uuidv4(), content: block, subItems: [] }
+    }
+  }
+
+  // Letzte offene Strukturen abschließen
+  pushSubItem()
+  pushClause()
+  if (currentParagraph) paragraphs.push(currentParagraph)
+
+  return paragraphs
+}

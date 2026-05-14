@@ -23,11 +23,16 @@
   margin: 0 auto;
 }
 
-/* Überschriften im Vertrag */
+/* Überschriften im Vertrag — immer zentriert */
+.contract-page h1,
+.contract-page h2,
+.contract-page h3 {
+  text-align: center;
+}
+
 .contract-page h1 {
   font-size: 14pt;
   font-weight: bold;
-  text-align: center;
   margin-top: 0;
   margin-bottom: 12pt;
   text-transform: uppercase;
