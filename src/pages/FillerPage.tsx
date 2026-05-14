@@ -11,9 +11,10 @@ import { toDocx, toPdf } from '../services/exportService'
 import { resolveAllValues } from '../services/calculationService'
 import { useAppContext } from '../store/AppContext'
 import { UI_MESSAGES } from '../constants'
-import type { Template, TextSection, DocumentDraft } from '../types'
+import type { Template, TextSection, DocumentDraft, ContractParagraph } from '../types'
 import { PlaceholderForm } from '../components/filler/PlaceholderForm'
 import { TextSectionEditor } from '../components/filler/TextSectionEditor'
+import { ContractParagraphEditor } from '../components/filler/ContractParagraphEditor'
 import { FilledPreview } from '../components/filler/FilledPreview'
 import { ExportPanel } from '../components/filler/ExportPanel'
 import { Button } from '../components/common/Button'
@@ -28,6 +29,7 @@ export function FillerPage() {
   const [template, setTemplate] = useState<Template | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const [additionalSections, setAdditionalSections] = useState<TextSection[]>([])
+  const [contractParagraphs, setContractParagraphs] = useState<ContractParagraph[]>([])
   const [isExporting, setIsExporting] = useState(false)
 
   const previewRef = useRef<HTMLDivElement>(null)
@@ -51,6 +53,7 @@ export function FillerPage() {
       }
       setValues(defaults)
       setAdditionalSections(loaded.additionalSections ?? [])
+      setContractParagraphs(loaded.contractParagraphs ?? [])
       console.log(`Vorlage geladen: "${loaded.name}" — ${loaded.placeholders.length} Platzhalter`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Fehler beim Laden der Vorlage'
@@ -71,6 +74,7 @@ export function FillerPage() {
       updatedAt: new Date().toISOString(),
       values,
       additionalSections,
+      contractParagraphs,
     }
     setIsExporting(true)
     try {
@@ -93,7 +97,7 @@ export function FillerPage() {
     setLoading('Word-Dokument wird erstellt...')
     setIsExporting(true)
     try {
-      await toDocx(template, resolvedValues, additionalSections, template.name)
+      await toDocx(template, resolvedValues, additionalSections, contractParagraphs, template.name)
       setSuccess(UI_MESSAGES.SUCCESS_EXPORT_DOCX)
       console.log(`DOCX-Export abgeschlossen: "${template.name}"`)
     } catch (err) {
@@ -166,6 +170,11 @@ export function FillerPage() {
               sections={additionalSections}
               onChange={setAdditionalSections}
             />
+
+            <ContractParagraphEditor
+              paragraphs={contractParagraphs}
+              onChange={setContractParagraphs}
+            />
           </div>
 
           <div className="space-y-4">
@@ -174,6 +183,7 @@ export function FillerPage() {
               template={template}
               values={resolvedValues}
               additionalSections={additionalSections}
+              contractParagraphs={contractParagraphs}
             />
             <ExportPanel
               previewRef={previewRef}

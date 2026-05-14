@@ -84,4 +84,39 @@ export interface Template {
   contractParagraphs: ContractParagraph[]
 }
 
-export interface 
+export interface DocumentDraft {
+  id: string
+  templateId: string
+  name: string
+  createdAt: string
+  updatedAt: string
+  values: Record<string, string>
+  additionalSections: TextSection[]
+  contractParagraphs: ContractParagraph[]
+}
+
+export interface UIState {
+  isLoading: boolean
+  loadingMessage: string
+  error: string | null
+  successMessage: string | null
+}
+
+export interface AppState {
+  templates: Template[]
+  drafts: DocumentDraft[]
+  activeTemplate: Template | null
+  activeDraft: DocumentDraft | null
+  ui: UIState
+}
+
+export type ParseResult = {
+  rawHtml: string
+  placeholders: Placeholder[]
+}
+
+export type FormulaValidationResult = {
+  valid: boolean
+  errors: string[]
+  referencedTokens: string[]
+}

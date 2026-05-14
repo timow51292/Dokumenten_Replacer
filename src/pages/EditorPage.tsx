@@ -63,6 +63,7 @@ export function EditorPage() {
       rawHtml,
       placeholders,
       additionalSections: [],
+      contractParagraphs: [],
     }
 
     setLoading('Vorlage wird gespeichert...')

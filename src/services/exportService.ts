@@ -10,26 +10,30 @@ import {
   Paragraph,
   TextRun,
   HeadingLevel,
+  AlignmentType,
   type IParagraphOptions,
 } from 'docx'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import { replacePlaceholders } from '../utils/placeholderUtils'
 import { styleToHtmlTag } from '../utils/styleUtils'
+import { clauseLabel, subItemLabel, subSubItemLabel } from '../utils/contractUtils'
 import { PDF_CONFIG } from '../constants'
-import type { Template, TextSection } from '../types'
+import type { Template, TextSection, ContractParagraph } from '../types'
 
 /**
  * Exportiert ein befülltes Template als .docx-Datei (Download).
  * @param template - Vorlage mit rawHtml
  * @param values - Aufgelöste Platzhalter-Werte
  * @param additionalSections - Zusätzliche Textabschnitte
+ * @param contractParagraphs - Mietvertrags-Paragraphen (§ 1, § 2 ...)
  * @param filename - Ziel-Dateiname (ohne .docx)
  */
 export async function toDocx(
   template: Template,
   values: Record<string, string>,
   additionalSections: TextSection[],
+  contractParagraphs: ContractParagraph[],
   filename: string,
 ): Promise<void> {
   const filledHtml = replacePlaceholders(template.rawHtml, values)
@@ -41,8 +45,20 @@ export async function toDocx(
     .join('\n')
   const fullHtml = filledHtml + (sectionsHtml ? '\n' + sectionsHtml : '')
 
-  const paragraphs = htmlToParagraphs(fullHtml)
-  const doc = new Document({ sections: [{ children: paragraphs }] })
+  const htmlParagraphs = htmlToParagraphs(fullHtml)
+  const contractDocxParagraphs = contractParagraphsToDocx(contractParagraphs, values)
+
+  const doc = new Document({
+    styles: {
+      default: {
+        document: {
+          run: { font: 'Times New Roman', size: 24 },
+          paragraph: { spacing: { line: 360 } },
+        },
+      },
+    },
+    sections: [{ children: [...htmlParagraphs, ...contractDocxParagraphs] }],
+  })
   const blob = await Packer.toBlob(doc)
   triggerDownload(blob, `${filename}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
 }
@@ -176,6 +192,67 @@ function collectTextRuns(node: Node, style: RunStyle = { bold: false, italics: f
   }
 
   return runs
+}
+
+/**
+ * Wandelt ContractParagraph-Objekte in docx-Paragraph-Objekte um.
+ * Erzeugt §-Überschriften sowie (1)/(2)-Klauseln und a)/b)-Sub-Items.
+ * @param paragraphs - Mietvertrags-Paragraphen
+ * @param values - Aufgelöste Platzhalter-Werte
+ * @returns Array von docx Paragraph-Objekten
+ */
+function contractParagraphsToDocx(
+  paragraphs: ContractParagraph[],
+  values: Record<string, string>,
+): Paragraph[] {
+  const result: Paragraph[] = []
+
+  paragraphs.forEach((par, parIndex) => {
+    const parNum = parIndex + 1
+    const title = replacePlaceholders(par.title, values)
+
+    result.push(new Paragraph({
+      children: [new TextRun({ text: `§ ${parNum} ${title}`, bold: true, underline: {} })],
+      spacing: { before: 280, after: 80 },
+      alignment: AlignmentType.LEFT,
+    }))
+
+    par.clauses.forEach((clause, clauseIndex) => {
+      const clauseText = replacePlaceholders(clause.content, values)
+      result.push(new Paragraph({
+        children: [
+          new TextRun({ text: `${clauseLabel(clauseIndex)} `, bold: true }),
+          new TextRun({ text: clauseText }),
+        ],
+        spacing: { before: 40, after: 40 },
+        alignment: AlignmentType.BOTH,
+      }))
+
+      clause.subItems.forEach((sub, subIndex) => {
+        const subText = replacePlaceholders(sub.content, values)
+        result.push(new Paragraph({
+          children: [
+            new TextRun({ text: `${subItemLabel(subIndex)} ${subText}` }),
+          ],
+          indent: { left: 360 },
+          spacing: { before: 20, after: 20 },
+          alignment: AlignmentType.BOTH,
+        }))
+
+        sub.subSubItems.forEach((ss, ssIndex) => {
+          const ssText = replacePlaceholders(ss.content, values)
+          result.push(new Paragraph({
+            children: [new TextRun({ text: `${subSubItemLabel(ssIndex)} ${ssText}` })],
+            indent: { left: 720 },
+            spacing: { before: 10, after: 10 },
+            alignment: AlignmentType.BOTH,
+          }))
+        })
+      })
+    })
+  })
+
+  return result
 }
 
 /**

@@ -35,4 +35,7 @@ export type AppAction =
   | { type: 'UPDATE_DRAFT_PARAGRAPHS'; payload: DocumentDraft['contractParagraphs'] }
   | { type: 'SET_LOADING'; payload: string }
   | { type: 'CLEAR_LOADING' }
-  | { 
+  | { type: 'SET_ERROR'; payload: string }
+  | { type: 'CLEAR_ERROR' }
+  | { type: 'SET_SUCCESS'; payload: string }
+  | { type: 'CLEAR_SUCCESS' }

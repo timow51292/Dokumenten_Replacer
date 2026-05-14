@@ -77,4 +77,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, ui: { ...state.ui, error: null } }
 
     case 'SET_SUCCESS':
-      return { 
+      return { ...state, ui: { ...state.ui, successMessage: action.payload, error: null } }
+
+    case 'CLEAR_SUCCESS':
+      return { ...state, ui: { ...state.ui, successMessage: null } }
+
+    default:
+      return state
+  }
+}
