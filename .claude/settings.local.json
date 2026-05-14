@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\timow\\\\Dev\\\\Dokumenten_Replacer\" -Force)",
+      "Bash(Select-Object Name, PSIsContainer)",
+      "PowerShell(Test-Path \"c:\\\\Users\\\\timow\\\\Dev\\\\Dokumenten_Replacer\"; Get-ChildItem -Path \"c:\\\\Users\\\\timow\\\\Dev\\\\Dokumenten_Replacer\" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name })",
+      "Bash(npm create *)",
+      "Bash(npx --yes create-vite@5 . --template react-ts)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(Get-ChildItem \"c:\\\\Users\\\\timow\\\\Dev\\\\Dokumenten_Replacer\" -Force)",
+      "Bash(npm install *)",
+      "Bash(npm run *)"
+    ]
+  }
+}

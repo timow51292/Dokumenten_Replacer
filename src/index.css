@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900;
+  }
+}
+
+/* ── A4-Mietvertrag Vorschau ──────────────────────────────────────────────── */
+.contract-page {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  color: #000;
+  background: #fff;
+  /* DIN A4: 210mm × 297mm — Seitenränder 2,5 cm */
+  width: 210mm;
+  min-height: 297mm;
+  padding: 25mm 25mm 20mm 25mm;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+
+/* Überschriften im Vertrag */
+.contract-page h1 {
+  font-size: 14pt;
+  font-weight: bold;
+  text-align: center;
+  margin-top: 0;
+  margin-bottom: 12pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.contract-page h2 {
+  font-size: 12pt;
+  font-weight: bold;
+  margin-top: 18pt;
+  margin-bottom: 6pt;
+}
+
+.contract-page h3 {
+  font-size: 12pt;
+  font-weight: bold;
+  font-style: italic;
+  margin-top: 12pt;
+  margin-bottom: 4pt;
+}
+
+/* Fließtext-Absätze */
+.contract-page p {
+  margin-top: 0;
+  margin-bottom: 6pt;
+  text-align: justify;
+  hyphens: auto;
+}
+
+/* Paragraph-Überschrift: § 1 Mietgegenstand */
+.contract-paragraph-heading {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  font-weight: bold;
+  margin-top: 20pt;
+  margin-bottom: 6pt;
+  text-decoration: underline;
+}
+
+/* Klausel-Ebene: (1), (2) */
+.contract-clause {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  margin-bottom: 6pt;
+  text-align: justify;
+  hyphens: auto;
+  padding-left: 0;
+}
+
+/* Sub-Item-Ebene: a), b) */
+.contract-subitem {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  margin-bottom: 3pt;
+  padding-left: 20pt;
+  text-align: justify;
+  hyphens: auto;
+}
+
+/* Sub-Sub-Item-Ebene: aa), bb) oder i., ii. */
+.contract-subsubitem {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  margin-bottom: 3pt;
+  padding-left: 40pt;
+  text-align: justify;
+  hyphens: auto;
+}
+
+/* Unvollständige Platzhalter hervorheben */
+.contract-page .placeholder-unfilled {
+  background-color: #fef9c3;
+  border-bottom: 1px dashed #ca8a04;
+  padding: 0 2px;
+}
+
+@media print {
+  .contract-page {
+    width: 210mm;
+    padding: 25mm 25mm 20mm 25mm;
+    box-shadow: none;
+  }
+}
