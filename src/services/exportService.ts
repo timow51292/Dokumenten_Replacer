@@ -18,15 +18,19 @@ import html2canvas from 'html2canvas'
 import { replacePlaceholders } from '../utils/placeholderUtils'
 import { styleToHtmlTag } from '../utils/styleUtils'
 import { clauseLabel, subItemLabel, subSubItemLabel } from '../utils/contractUtils'
+import { renderAppendixContent } from '../utils/appendixUtils'
 import { PDF_CONFIG } from '../constants'
-import type { Template, TextSection, ContractParagraph } from '../types'
+import type { Template, TextSection, ContractParagraph, CoverPage, Appendix } from '../types'
 
 /**
  * Exportiert ein befülltes Template als .docx-Datei (Download).
+ * Anhänge werden als eigene Sections mit Seitenumbruch angehängt.
  * @param template - Vorlage mit rawHtml
  * @param values - Aufgelöste Platzhalter-Werte
  * @param additionalSections - Zusätzliche Textabschnitte
  * @param contractParagraphs - Mietvertrags-Paragraphen (§ 1, § 2 ...)
+ * @param coverPage - Deckblatt-Daten (für Anhang-Platzhalter)
+ * @param appendices - Ausgewählte Anhänge
  * @param filename - Ziel-Dateiname (ohne .docx)
  */
 export async function toDocx(
@@ -34,6 +38,8 @@ export async function toDocx(
   values: Record<string, string>,
   additionalSections: TextSection[],
   contractParagraphs: ContractParagraph[],
+  coverPage: CoverPage,
+  appendices: Appendix[],
   filename: string,
 ): Promise<void> {
   const filledHtml = replacePlaceholders(template.rawHtml, values)
@@ -48,6 +54,13 @@ export async function toDocx(
   const htmlParagraphs = htmlToParagraphs(fullHtml)
   const contractDocxParagraphs = contractParagraphsToDocx(contractParagraphs, values)
 
+  const appendixSections = appendices.map((a) => ({
+    children: [
+      new Paragraph({ pageBreakBefore: true }),
+      ...htmlToParagraphs(renderAppendixContent(a, values, coverPage)),
+    ],
+  }))
+
   const doc = new Document({
     styles: {
       default: {
@@ -57,7 +70,10 @@ export async function toDocx(
         },
       },
     },
-    sections: [{ children: [...htmlParagraphs, ...contractDocxParagraphs] }],
+    sections: [
+      { children: [...htmlParagraphs, ...contractDocxParagraphs] },
+      ...appendixSections,
+    ],
   })
   const blob = await Packer.toBlob(doc)
   triggerDownload(blob, `${filename}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
@@ -65,36 +81,71 @@ export async function toDocx(
 
 /**
  * Exportiert die befüllte Vorschau als PDF (Download via html2canvas + jsPDF).
- * @param previewNode - DOM-Node der FilledPreview-Komponente
+ * Der Node wird in einen temporären, außerhalb des Viewports liegenden Container
+ * geklont, damit Scroll- und Overflow-Beschränkungen das Rendering nicht stören.
+ * @param previewNode - DOM-Node der FilledPreview-Komponente (der ref-Wrapper)
  * @param filename - Ziel-Dateiname (ohne .pdf)
  */
 export async function toPdf(previewNode: HTMLElement, filename: string): Promise<void> {
-  const canvas = await html2canvas(previewNode, {
-    scale: PDF_CONFIG.CANVAS_SCALE,
-    useCORS: true,
-    backgroundColor: '#ffffff',
-  })
+  // Temporärer Render-Container: außerhalb des sichtbaren Bereichs, volle Breite
+  const renderWidth = previewNode.scrollWidth
+  const renderHeight = previewNode.scrollHeight
 
-  const imgData = canvas.toDataURL('image/png')
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: 'a4' })
+  const container = document.createElement('div')
+  container.style.cssText = [
+    'position:fixed',
+    'left:-9999px',
+    'top:0',
+    `width:${renderWidth}px`,
+    `height:${renderHeight}px`,
+    'overflow:visible',
+    'background:#fff',
+    'z-index:-1',
+  ].join(';')
 
-  const pageWidth = pdf.internal.pageSize.getWidth()
-  const pageHeight = pdf.internal.pageSize.getHeight()
-  const imgWidth = pageWidth
-  const imgHeight = (canvas.height * pageWidth) / canvas.width
+  const clone = previewNode.cloneNode(true) as HTMLElement
+  clone.style.cssText = `width:${renderWidth}px;height:${renderHeight}px;overflow:visible;`
+  container.appendChild(clone)
+  document.body.appendChild(container)
 
-  let heightLeft = imgHeight
-  let position = 0
+  let canvas: HTMLCanvasElement | null = null
+  try {
+    canvas = await html2canvas(clone, {
+      scale: PDF_CONFIG.CANVAS_SCALE,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      width: renderWidth,
+      height: renderHeight,
+      windowWidth: renderWidth,
+      windowHeight: renderHeight,
+      scrollX: 0,
+      scrollY: 0,
+      logging: false,
+    })
+  } finally {
+    document.body.removeChild(container)
+  }
 
-  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-  heightLeft -= pageHeight
+  if (!canvas) throw new Error('PDF-Rendering fehlgeschlagen.')
 
-  // Weitere Seiten bei langen Dokumenten
-  while (heightLeft > 0) {
-    position -= pageHeight
+  const imgData = canvas.toDataURL('image/jpeg', 0.92)
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+
+  const pageWidthMm = pdf.internal.pageSize.getWidth()
+  const pageHeightMm = pdf.internal.pageSize.getHeight()
+  const pxPerMm = renderWidth / pageWidthMm
+  const totalHeightMm = renderHeight / pxPerMm
+
+  let offsetMm = 0
+  let remainingMm = totalHeightMm - pageHeightMm
+
+  pdf.addImage(imgData, 'JPEG', 0, offsetMm, pageWidthMm, totalHeightMm)
+
+  while (remainingMm > 0) {
+    offsetMm -= pageHeightMm
     pdf.addPage()
-    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-    heightLeft -= pageHeight
+    pdf.addImage(imgData, 'JPEG', 0, offsetMm, pageWidthMm, totalHeightMm)
+    remainingMm -= pageHeightMm
   }
 
   pdf.save(`${filename}.pdf`)

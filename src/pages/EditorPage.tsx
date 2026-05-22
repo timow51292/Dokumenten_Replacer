@@ -67,6 +67,7 @@ export function EditorPage() {
       additionalSections: [],
       contractParagraphs,
       coverPage: {
+        contractType: 'wohnraum',
         landlordName: '',
         landlordAddress: '',
         landlordLabel: 'Vermieter',

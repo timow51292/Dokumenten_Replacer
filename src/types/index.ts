@@ -53,8 +53,12 @@ export interface Tenant {
   address: string
 }
 
+/** Vertragstyp: bestimmt Bezeichnungen auf Deckblatt und rechtliche Hinweise */
+export type ContractType = 'wohnraum' | 'gewerbe'
+
 /** Deckblatt-Daten des Mietvertrags */
 export interface CoverPage {
+  contractType: ContractType
   landlordName: string
   landlordAddress: string
   landlordLabel: string
@@ -67,14 +71,38 @@ export type AppendixType =
   | 'widerruf'        // Widerrufsbelehrung
   | 'dsgvo'           // Datenschutz-Einwilligung
   | 'betrkv'          // Betriebskostenverordnung
-  | 'image'           // Bild/Plan (PNG, JPG, PDF)
-  | 'table'           // Inventar-Tabelle
-  | 'custom'          // Freier Anhang
+  | 'inventar'        // Inventarverzeichnis
+  | 'image'           // Bild/Plan (PNG, JPG)
+  | 'custom'          // Freier Anhang (Word/Text)
 
 /** Zeile in einer Inventar-Tabelle */
 export interface TableRow {
   id: string
   cells: string[]
+}
+
+/**
+ * Ein einzelner Inventargegenstand mit gesetzlichen Abschreibungsdaten.
+ * Abschreibungsdauer nach AfA-Tabellen (§ 7 EStG).
+ */
+export interface InventoryItem {
+  id: string
+  /** Gegenstand / Bezeichnung */
+  name: string
+  /** Anzahl der Gegenstände */
+  quantity: number
+  /** Anschaffungswert in Euro (pro Stück) */
+  purchaseValue: number
+  /** Anschaffungsjahr (YYYY) */
+  purchaseYear: number
+  /** Nutzungsdauer in Jahren (AfA-Tabelle) */
+  usefulLifeYears: number
+  /** Zustand bei Übergabe: "neu", "gut", "gebraucht" */
+  condition: 'neu' | 'gut' | 'gebraucht'
+  /** Gegenstände ist im Inventarverzeichnis enthalten (Haken) */
+  included: boolean
+  /** Freitext-Notizen */
+  notes: string
 }
 
 /** Ein Anhang zum Mietvertrag */
@@ -84,13 +112,15 @@ export interface Appendix {
   title: string
   /** Freitext-Inhalt mit $$TOKEN-Unterstützung (für text-basierte Anhänge) */
   content: string
-  /** Spalten-Header für type='table' */
+  /** Spalten-Header für type='table' (Legacy) */
   tableHeaders: string[]
-  /** Zeilen für type='table' */
+  /** Zeilen für type='table' (Legacy) */
   tableRows: TableRow[]
+  /** Inventar-Gegenstände für type='inventar' */
+  inventoryItems?: InventoryItem[]
   /** Base64-kodierter Dateiinhalt für type='image' */
   fileDataUrl?: string
-  /** Originaldateiname für type='image' */
+  /** Originaldateiname für type='image' oder type='custom' */
   fileName?: string
 }
 

@@ -63,13 +63,16 @@
 }
 
 /* Paragraph-Überschrift: § 1 Mietgegenstand */
-.contract-paragraph-heading {
+.contract-page .contract-paragraph-heading,
+p.contract-paragraph-heading {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   font-weight: bold;
+  text-align: left;
   margin-top: 20pt;
   margin-bottom: 6pt;
   text-decoration: underline;
+  text-justify: auto;
 }
 
 /* Klausel-Ebene: (1), (2) */

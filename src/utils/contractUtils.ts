@@ -211,9 +211,16 @@ export function extractContractParagraphs(rawHtml: string): ContractParagraph[] 
   let currentSubItem: ContractSubItem | null = null
 
   const PARA_RE = /^§\s*\d*\s*(.*)/u
+  // (1), (2) ... — eingeklammerte Ziffer
   const CLAUSE_RE = /^\(\d+\)\s*(.*)/u
-  const SUBITEM_RE = /^([a-zäöü]{1,2})\)\s*(.*)/u
-  const SUBSUBITEM_RE = /^(i{1,3}|iv|vi{0,3}|ix|x{0,2}(?:i{0,3}|iv|vi{0,3}|ix)?)\.\s*(.*)/iu
+  // a), b) oder A), B) — Buchstabe(n) + Klammer; NICHT matchen wenn davor eine Ziffer steht
+  const SUBITEM_LETTER_RE = /^([a-zA-ZäöüÄÖÜ]{1,2})\)\s*(.*)/u
+  // 1), 2) ... — einfache Ziffer + Klammer (ohne eingeklammert)
+  const SUBITEM_DIGIT_RE = /^(\d{1,2})\)\s*(.*)/u
+  // 1. 2. ... — Ziffer + Punkt (Aufzählungsliste)
+  const SUBITEM_DOT_RE = /^(\d{1,2})\.\s+(.+)/u
+  // i. ii. iii. — römische Ziffer + Punkt
+  const SUBSUBITEM_RE = /^(i{1,3}|iv|vi{0,3}|ix|x{0,2}(?:i{0,3}|iv|vi{0,3}|ix)?)\.\s+(.*)/iu
 
   function pushClause() {
     if (currentParagraph && currentClause) {
@@ -230,11 +237,14 @@ export function extractContractParagraphs(rawHtml: string): ContractParagraph[] 
   for (const block of blocks) {
     const paraMatch = PARA_RE.exec(block)
     const clauseMatch = CLAUSE_RE.exec(block)
-    const subItemMatch = SUBITEM_RE.exec(block)
     const subSubItemMatch = SUBSUBITEM_RE.exec(block)
+    // Sub-Item-Erkennung: Buchstabe hat Vorrang vor Ziffer+Punkt (verhindert false-positive bei "1. Januar…")
+    const subItemMatch =
+      SUBITEM_LETTER_RE.exec(block) ??
+      SUBITEM_DIGIT_RE.exec(block) ??
+      (currentClause ? SUBITEM_DOT_RE.exec(block) : null)
 
     if (paraMatch) {
-      // Offene Strukturen abschließen
       pushSubItem()
       currentSubItem = null
       pushClause()
@@ -248,19 +258,18 @@ export function extractContractParagraphs(rawHtml: string): ContractParagraph[] 
       pushClause()
 
       currentClause = { id: uuidv4(), content: clauseMatch[1].trim(), subItems: [] }
+    } else if (subSubItemMatch && currentSubItem) {
+      // Sub-Sub vor Sub-Item prüfen, damit "i." nicht fälschlich als Sub-Item landet
+      currentSubItem.subSubItems.push({ id: uuidv4(), content: subSubItemMatch[2].trim() })
     } else if (subItemMatch && currentClause) {
       pushSubItem()
 
       currentSubItem = { id: uuidv4(), content: subItemMatch[2].trim(), subSubItems: [] }
-    } else if (subSubItemMatch && currentSubItem) {
-      currentSubItem.subSubItems.push({ id: uuidv4(), content: subSubItemMatch[2].trim() })
     } else if (currentClause) {
-      // Freitext → an aktuelle Klausel anhängen
       currentClause.content = currentClause.content
         ? `${currentClause.content} ${block}`
         : block
     } else if (currentParagraph) {
-      // Freitext vor erster Klausel → erste Klausel anlegen
       currentClause = { id: uuidv4(), content: block, subItems: [] }
     }
   }

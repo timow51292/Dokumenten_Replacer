@@ -25,7 +25,7 @@ export function AppShell({ children }: AppShellProps) {
     <div className="min-h-screen flex flex-col">
       <NavBar />
       <StatusBar />
-      <main className="flex-1 px-6 py-6 max-w-7xl mx-auto w-full">
+      <main className="flex-1 px-6 py-6 w-full">
         {children}
       </main>
       {state.ui.isLoading && <Loader message={state.ui.loadingMessage} />}
