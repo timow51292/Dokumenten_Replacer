@@ -132,7 +132,7 @@ function assertIsTemplate(data: unknown): asserts data is Template {
     data === null ||
     !('id' in data) ||
     !('placeholders' in data) ||
-    !('rawHtml' in data)
+    !('fileData' in data)
   ) {
     throw new Error('Die Datei ist kein gültiges Vorlagen-Format.')
   }

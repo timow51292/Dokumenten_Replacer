@@ -9,7 +9,10 @@
       "Bash(echo \"EXIT: $?\")",
       "Bash(Get-ChildItem \"c:\\\\Users\\\\timow\\\\Dev\\\\Dokumenten_Replacer\" -Force)",
       "Bash(npm install *)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(npm ls *)",
+      "Bash(npx --no-install playwright --version)",
+      "Bash(node -e \"require.resolve\\('playwright'\\)\")"
     ]
   }
 }

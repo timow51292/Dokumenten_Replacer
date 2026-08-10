@@ -11,7 +11,7 @@ import { saveTemplate } from '../services/storageService'
 import { isFileSystemAccessSupported } from '../services/storageService'
 import { useAppContext } from '../store/AppContext'
 import { UI_MESSAGES } from '../constants'
-import type { Template, Placeholder, ContractParagraph } from '../types'
+import type { Template, Placeholder } from '../types'
 import { FileUploadZone } from '../components/editor/FileUploadZone'
 import { DocumentPreview } from '../components/editor/DocumentPreview'
 import { PlaceholderList } from '../components/editor/PlaceholderList'
@@ -25,9 +25,9 @@ import { WarningBanner } from '../components/common/WarningBanner'
 export function EditorPage() {
   const { setError, setSuccess, setLoading, clearLoading } = useAppContext()
 
-  const [rawHtml, setRawHtml] = useState<string | null>(null)
+  const [fileData, setFileData] = useState<string | null>(null)
+  const [previewHtml, setPreviewHtml] = useState('')
   const [placeholders, setPlaceholders] = useState<Placeholder[]>([])
-  const [contractParagraphs, setContractParagraphs] = useState<ContractParagraph[]>([])
   const [templateName, setTemplateName] = useState('')
   const [sourceFileName, setSourceFileName] = useState('')
   const [isParsingFile, setIsParsingFile] = useState(false)
@@ -36,9 +36,9 @@ export function EditorPage() {
     setIsParsingFile(true)
     try {
       const result = await parseSourceFile(file)
-      setRawHtml(result.rawHtml)
+      setFileData(result.fileData)
+      setPreviewHtml(result.previewHtml)
       setPlaceholders(result.placeholders)
-      setContractParagraphs(result.contractParagraphs)
       setSourceFileName(file.name)
       console.log(`Datei geparst: ${file.name} — ${result.placeholders.length} Platzhalter gefunden`)
     } catch (err) {
@@ -50,7 +50,7 @@ export function EditorPage() {
   }
 
   async function handleSave() {
-    if (!rawHtml) return
+    if (!fileData) return
     if (!templateName.trim()) {
       setError('Bitte einen Namen für die Vorlage vergeben.')
       return
@@ -62,10 +62,8 @@ export function EditorPage() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       sourceFileName,
-      rawHtml,
+      fileData,
       placeholders,
-      additionalSections: [],
-      contractParagraphs,
       coverPage: {
         contractType: 'wohnraum',
         landlordName: '',
@@ -97,7 +95,7 @@ export function EditorPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Vorlage erstellen</h1>
-        <p className="text-gray-500 mt-1 text-sm">Lade eine Word- oder Textdatei hoch und konfiguriere die Platzhalter.</p>
+        <p className="text-gray-500 mt-1 text-sm">Lade eine Word-Datei hoch und konfiguriere die Platzhalter.</p>
       </div>
 
       {!isFileSystemAccessSupported() && (
@@ -106,9 +104,9 @@ export function EditorPage() {
 
       <FileUploadZone onFile={handleFile} isLoading={isParsingFile} />
 
-      {rawHtml && (
+      {fileData && (
         <>
-          <DocumentPreview html={rawHtml} />
+          <DocumentPreview html={previewHtml} />
 
           <div className="space-y-4">
             <h2 className="text-lg font-semibold text-gray-800">Platzhalter konfigurieren</h2>

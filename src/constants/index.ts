@@ -13,16 +13,6 @@ export const FIELD_TYPES = {
   CALCULATION: 'calculation',
 } as const
 
-export const SECTION_STYLES = {
-  H1: 'h1',
-  H2: 'h2',
-  H3: 'h3',
-  PARAGRAPH: 'paragraph',
-  BOLD: 'bold',
-  ITALIC: 'italic',
-  UNDERLINE: 'underline',
-} as const
-
 export const STORAGE = {
   TEMPLATE_FILE_EXTENSION: '.vorlage.json',
   DRAFT_FILE_EXTENSION: '.entwurf.json',
@@ -30,13 +20,13 @@ export const STORAGE = {
 } as const
 
 export const LIMITS = {
-  MAX_RAW_HTML_BYTES: 500_000,
+  MAX_SOURCE_FILE_BYTES: 5_000_000,
   MAX_DROPDOWN_OPTIONS: 50,
   MAX_FORMULA_LENGTH: 500,
   MAX_TEMPLATE_NAME_LENGTH: 100,
 } as const
 
-export const ACCEPTED_SOURCE_EXTENSIONS = ['.docx', '.txt'] as const
+export const ACCEPTED_SOURCE_EXTENSIONS = ['.docx'] as const
 
 export const FORMULA_ALLOWED_CHARS_REGEX = /^[\s\w$+\-*/().]+$/
 
@@ -53,10 +43,10 @@ export const PDF_CONFIG = {
 export const UI_MESSAGES = {
   SUCCESS_TEMPLATE_SAVED: 'Vorlage wurde gespeichert.',
   SUCCESS_DRAFT_SAVED: 'Entwurf wurde gespeichert.',
-  SUCCESS_EXPORT_DOCX: 'Word-Dokument wurde exportiert.',
+  SUCCESS_EXPORT_DOCX: 'Word-Dokumente wurden als ZIP exportiert.',
   SUCCESS_EXPORT_PDF: 'PDF wurde exportiert.',
-  ERROR_FILE_TOO_LARGE: `Datei zu groß. Maximum: ${500_000 / 1000} KB.`,
-  ERROR_UNSUPPORTED_FILE: 'Nur .docx und .txt Dateien werden unterstützt.',
+  ERROR_FILE_TOO_LARGE: `Datei zu groß. Maximum: ${5_000_000 / 1_000_000} MB.`,
+  ERROR_UNSUPPORTED_FILE: 'Nur .docx Dateien werden unterstützt.',
   ERROR_NO_PLACEHOLDERS: 'Keine Platzhalter ($$TOKEN) in der Datei gefunden.',
   ERROR_CIRCULAR_FORMULA: 'Zirkuläre Abhängigkeit in Formeln erkannt.',
   ERROR_FORMULA_INVALID: 'Formel enthält ungültige Zeichen oder Syntax.',

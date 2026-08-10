@@ -1,66 +1,125 @@
 /**
  * ==========================================
  * DATEI: services/exportService.ts
- * ZWECK: Exportiert befüllte Dokumente als .docx oder .pdf
+ * ZWECK: Exportiert befülltes Dokument + Anhänge als .docx-Dateien in einem ZIP.
+ *        Der Hauptvertrag wird via docxtemplater direkt aus der Original-.docx
+ *        erzeugt — Platzhalter werden im OOXML ersetzt, alle Formatierung bleibt
+ *        unangetastet erhalten. Deckblatt und App-Anhänge bleiben HTML→docx.js,
+ *        da sie von der App selbst kontrolliert werden.
  * ==========================================
  */
+import PizZip from 'pizzip'
+import Docxtemplater from 'docxtemplater'
+import JSZip from 'jszip'
 import {
   Document,
   Packer,
   Paragraph,
   TextRun,
   HeadingLevel,
-  AlignmentType,
   type IParagraphOptions,
 } from 'docx'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
-import { replacePlaceholders } from '../utils/placeholderUtils'
-import { styleToHtmlTag } from '../utils/styleUtils'
-import { clauseLabel, subItemLabel, subSubItemLabel } from '../utils/contractUtils'
 import { renderAppendixContent } from '../utils/appendixUtils'
+import { renderCoverPageHtml } from '../utils/coverPageUtils'
+import { base64ToArrayBuffer } from '../utils/fileUtils'
 import { PDF_CONFIG } from '../constants'
-import type { Template, TextSection, ContractParagraph, CoverPage, Appendix } from '../types'
+import type { Template, CoverPage, Appendix } from '../types'
+
+const PLACEHOLDER_DELIMITERS = { start: '$$', end: '$$' } as const
 
 /**
- * Exportiert ein befülltes Template als .docx-Datei (Download).
- * Anhänge werden als eigene Sections mit Seitenumbruch angehängt.
- * @param template - Vorlage mit rawHtml
+ * Exportiert Deckblatt, befüllten Hauptvertrag und ausgewählte Anhänge als
+ * separate .docx-Dateien in einer ZIP-Datei (Download). Dateinamen sind
+ * fortlaufend nummeriert, damit die Reihenfolge/Nummerierung erhalten bleibt.
+ * @param template - Vorlage mit Original-.docx (fileData)
  * @param values - Aufgelöste Platzhalter-Werte
- * @param additionalSections - Zusätzliche Textabschnitte
- * @param contractParagraphs - Mietvertrags-Paragraphen (§ 1, § 2 ...)
- * @param coverPage - Deckblatt-Daten (für Anhang-Platzhalter)
- * @param appendices - Ausgewählte Anhänge
- * @param filename - Ziel-Dateiname (ohne .docx)
+ * @param coverPage - Deckblatt-Daten
+ * @param appendices - Ausgewählte Anhänge (Reihenfolge bestimmt Nummerierung)
+ * @param filename - Ziel-Name für das ZIP (ohne .zip)
  */
 export async function toDocx(
   template: Template,
   values: Record<string, string>,
-  additionalSections: TextSection[],
-  contractParagraphs: ContractParagraph[],
   coverPage: CoverPage,
   appendices: Appendix[],
   filename: string,
 ): Promise<void> {
-  const filledHtml = replacePlaceholders(template.rawHtml, values)
-  const sectionsHtml = additionalSections
-    .map((s) => {
-      const tag = styleToHtmlTag(s.style)
-      return `<${tag}>${s.content}</${tag}>`
-    })
-    .join('\n')
-  const fullHtml = filledHtml + (sectionsHtml ? '\n' + sectionsHtml : '')
+  const zip = new JSZip()
+  let sequence = 1
 
-  const htmlParagraphs = htmlToParagraphs(fullHtml)
-  const contractDocxParagraphs = contractParagraphsToDocx(contractParagraphs, values)
+  const coverBlob = await coverPageToDocxBlob(coverPage)
+  zip.file(numberedFileName(sequence++, 'Deckblatt'), coverBlob)
 
-  const appendixSections = appendices.map((a) => ({
-    children: [
-      new Paragraph({ pageBreakBefore: true }),
-      ...htmlToParagraphs(renderAppendixContent(a, values, coverPage)),
-    ],
-  }))
+  const contractBlob = renderContractDocx(template, values)
+  zip.file(numberedFileName(sequence++, sanitizeFileName(template.name)), contractBlob)
 
+  for (const appendix of appendices) {
+    const appendixBlob = await appendixToDocxBlob(appendix, values, coverPage)
+    zip.file(numberedFileName(sequence++, `Anlage_${sanitizeFileName(appendix.title)}`), appendixBlob)
+  }
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' })
+  triggerDownload(zipBlob, `${filename}.zip`, 'application/zip')
+}
+
+/**
+ * Ersetzt alle $$TOKEN$$-Platzhalter direkt im OOXML der Original-.docx.
+ * Formatierung außerhalb der Platzhalter-Stellen bleibt dabei unverändert.
+ * @param template - Vorlage mit Base64-kodierter Original-.docx (fileData)
+ * @param values - Aufgelöste Platzhalter-Werte
+ * @returns Fertiges .docx als Blob
+ */
+function renderContractDocx(template: Template, values: Record<string, string>): Blob {
+  const arrayBuffer = base64ToArrayBuffer(template.fileData)
+  const zip = new PizZip(arrayBuffer)
+  const doc = new Docxtemplater(zip, {
+    delimiters: PLACEHOLDER_DELIMITERS,
+    paragraphLoop: true,
+    linebreaks: true,
+    nullGetter: (part: { value: string }) => `$$${part.value}$$`,
+  })
+
+  doc.render(values)
+
+  return doc.getZip().generate({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  })
+}
+
+/**
+ * Rendert das Deckblatt (HTML → docx.js) als eigenständiges .docx.
+ * @param coverPage - Deckblatt-Daten
+ */
+async function coverPageToDocxBlob(coverPage: CoverPage): Promise<Blob> {
+  const paragraphs = htmlToParagraphs(renderCoverPageHtml(coverPage))
+  return buildAppDocxBlob(paragraphs)
+}
+
+/**
+ * Rendert einen einzelnen Anhang (HTML → docx.js) als eigenständiges .docx.
+ * @param appendix - Der Anhang
+ * @param values - Aufgelöste Platzhalter-Werte
+ * @param coverPage - Deckblatt-Daten (für Vermieter/Mieter-Tokens im Anhang)
+ */
+async function appendixToDocxBlob(
+  appendix: Appendix,
+  values: Record<string, string>,
+  coverPage: CoverPage,
+): Promise<Blob> {
+  const html = renderAppendixContent(appendix, values, coverPage)
+  const paragraphs = htmlToParagraphs(html)
+  return buildAppDocxBlob(paragraphs)
+}
+
+/**
+ * Baut ein .docx aus einer Liste von docx.js-Paragraphen mit einheitlichem
+ * Standard-Stil (Times New Roman, 12pt).
+ * @param children - Paragraph-Objekte
+ */
+async function buildAppDocxBlob(children: Paragraph[]): Promise<Blob> {
   const doc = new Document({
     styles: {
       default: {
@@ -70,13 +129,9 @@ export async function toDocx(
         },
       },
     },
-    sections: [
-      { children: [...htmlParagraphs, ...contractDocxParagraphs] },
-      ...appendixSections,
-    ],
+    sections: [{ children }],
   })
-  const blob = await Packer.toBlob(doc)
-  triggerDownload(blob, `${filename}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+  return Packer.toBlob(doc)
 }
 
 /**
@@ -154,7 +209,9 @@ export async function toPdf(fullHtml: string, filename: string): Promise<void> {
 
 /**
  * Wandelt einen HTML-String in eine Liste von docx-Paragraph-Objekten um.
- * Unterstützt: h1, h2, h3, p, strong, em, u, br.
+ * Unterstützt: h1, h2, h3, p, strong, em, u, br, table/tr/td (einfach).
+ * Wird ausschließlich für App-generierte Inhalte (Deckblatt, Standard-Anhänge)
+ * genutzt — nicht für Nutzer-Word-Dokumente.
  * @param html - HTML-String
  * @returns Array von docx Paragraph-Objekten
  */
@@ -164,17 +221,35 @@ function htmlToParagraphs(html: string): Paragraph[] {
   const paragraphs: Paragraph[] = []
 
   for (const node of Array.from(doc.body.childNodes)) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element
-      const para = elementToParagraph(el)
-      if (para) paragraphs.push(para)
-    } else if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.textContent?.trim()
-      if (text) paragraphs.push(new Paragraph({ children: [new TextRun(text)] }))
-    }
+    collectParagraphsFromNode(node, paragraphs)
   }
 
   return paragraphs
+}
+
+/**
+ * Sammelt Paragraph-Objekte aus einem DOM-Node (rekursiv für Container wie table/tr/td).
+ * @param node - DOM-Node
+ * @param out - Ziel-Array, wird befüllt
+ */
+function collectParagraphsFromNode(node: Node, out: Paragraph[]): void {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node.textContent?.trim()
+    if (text) out.push(new Paragraph({ children: [new TextRun(text)] }))
+    return
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return
+
+  const el = node as Element
+  const tag = el.tagName.toLowerCase()
+
+  if (tag === 'table' || tag === 'tbody' || tag === 'thead' || tag === 'tr') {
+    for (const child of Array.from(el.childNodes)) collectParagraphsFromNode(child, out)
+    return
+  }
+
+  const para = elementToParagraph(el)
+  if (para) out.push(para)
 }
 
 /**
@@ -245,64 +320,21 @@ function collectTextRuns(node: Node, style: RunStyle = { bold: false, italics: f
 }
 
 /**
- * Wandelt ContractParagraph-Objekte in docx-Paragraph-Objekte um.
- * Erzeugt §-Überschriften sowie (1)/(2)-Klauseln und a)/b)-Sub-Items.
- * @param paragraphs - Mietvertrags-Paragraphen
- * @param values - Aufgelöste Platzhalter-Werte
- * @returns Array von docx Paragraph-Objekten
+ * Erzeugt einen fortlaufend nummerierten Dateinamen für den ZIP-Export.
+ * @param sequence - Laufende Nummer (1-basiert)
+ * @param baseName - Basis-Dateiname ohne Endung
  */
-function contractParagraphsToDocx(
-  paragraphs: ContractParagraph[],
-  values: Record<string, string>,
-): Paragraph[] {
-  const result: Paragraph[] = []
+function numberedFileName(sequence: number, baseName: string): string {
+  const padded = String(sequence).padStart(2, '0')
+  return `${padded}_${baseName}.docx`
+}
 
-  paragraphs.forEach((par, parIndex) => {
-    const parNum = parIndex + 1
-    const title = replacePlaceholders(par.title, values)
-
-    result.push(new Paragraph({
-      children: [new TextRun({ text: `§ ${parNum} ${title}`, bold: true, underline: {} })],
-      spacing: { before: 280, after: 80 },
-      alignment: AlignmentType.LEFT,
-    }))
-
-    par.clauses.forEach((clause, clauseIndex) => {
-      const clauseText = replacePlaceholders(clause.content, values)
-      result.push(new Paragraph({
-        children: [
-          new TextRun({ text: `${clauseLabel(clauseIndex)} `, bold: true }),
-          new TextRun({ text: clauseText }),
-        ],
-        spacing: { before: 40, after: 40 },
-        alignment: AlignmentType.BOTH,
-      }))
-
-      clause.subItems.forEach((sub, subIndex) => {
-        const subText = replacePlaceholders(sub.content, values)
-        result.push(new Paragraph({
-          children: [
-            new TextRun({ text: `${subItemLabel(subIndex)} ${subText}` }),
-          ],
-          indent: { left: 360 },
-          spacing: { before: 20, after: 20 },
-          alignment: AlignmentType.BOTH,
-        }))
-
-        sub.subSubItems.forEach((ss, ssIndex) => {
-          const ssText = replacePlaceholders(ss.content, values)
-          result.push(new Paragraph({
-            children: [new TextRun({ text: `${subSubItemLabel(ssIndex)} ${ssText}` })],
-            indent: { left: 720 },
-            spacing: { before: 10, after: 10 },
-            alignment: AlignmentType.BOTH,
-          }))
-        })
-      })
-    })
-  })
-
-  return result
+/**
+ * Entfernt Zeichen aus einem String, die in Dateinamen problematisch sind.
+ * @param name - Roher Name
+ */
+function sanitizeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Dokument'
 }
 
 /**

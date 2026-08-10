@@ -7,17 +7,14 @@
 import { useState, useRef, useMemo } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { loadTemplate, saveDraft, isFileSystemAccessSupported } from '../services/storageService'
-import { extractContractParagraphs } from '../utils/contractUtils'
 import { saveLandlordProfile, loadLandlordProfile } from '../services/landlordStorage'
 import { toDocx, toPdf } from '../services/exportService'
 import { resolveAllValues } from '../services/calculationService'
 import { useAppContext } from '../store/AppContext'
 import { UI_MESSAGES } from '../constants'
-import type { Template, TextSection, DocumentDraft, ContractParagraph, CoverPage, Appendix, Tenant } from '../types'
+import type { Template, DocumentDraft, CoverPage, Appendix, Tenant } from '../types'
 import { DEFAULT_APPENDICES, OPTIONAL_APPENDICES, renderAppendixContent } from '../utils/appendixUtils'
 import { PlaceholderForm } from '../components/filler/PlaceholderForm'
-import { TextSectionEditor } from '../components/filler/TextSectionEditor'
-import { ContractParagraphEditor } from '../components/filler/ContractParagraphEditor'
 import { InventarEditor } from '../components/filler/InventarEditor'
 import { CustomAppendixUpload } from '../components/filler/CustomAppendixUpload'
 import { FilledPreview, type FilledPreviewHandle } from '../components/filler/FilledPreview'
@@ -25,7 +22,7 @@ import { ExportPanel } from '../components/filler/ExportPanel'
 import { Button } from '../components/common/Button'
 import { WarningBanner } from '../components/common/WarningBanner'
 
-type ActiveTab = 'vertragspartner' | 'felder' | 'paragraphen' | 'anhaenge'
+type ActiveTab = 'vertragspartner' | 'felder' | 'anhaenge'
 
 const DEFAULT_COVER_PAGE: CoverPage = {
   contractType: 'wohnraum',
@@ -44,8 +41,6 @@ export function FillerPage() {
 
   const [template, setTemplate] = useState<Template | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
-  const [additionalSections, setAdditionalSections] = useState<TextSection[]>([])
-  const [contractParagraphs, setContractParagraphs] = useState<ContractParagraph[]>([])
   const [coverPage, setCoverPage] = useState<CoverPage>(() => {
     const saved = loadLandlordProfile()
     if (!saved) return DEFAULT_COVER_PAGE
@@ -75,19 +70,6 @@ export function FillerPage() {
         }
       }
       setValues(defaults)
-      setAdditionalSections(loaded.additionalSections ?? [])
-
-      // Migrations-Fallback: ältere Vorlagen haben contractParagraphs noch nicht extrahiert
-      // → live aus rawHtml neu extrahieren und rawHtml davon bereinigen
-      let paragraphs = loaded.contractParagraphs ?? []
-      if (paragraphs.length === 0 && loaded.rawHtml) {
-        paragraphs = extractContractParagraphs(loaded.rawHtml)
-        if (paragraphs.length > 0) {
-          console.log(`Migration: ${paragraphs.length} Paragraphen live aus rawHtml extrahiert`)
-        }
-      }
-      setContractParagraphs(paragraphs)
-
       setCoverPage(loaded.coverPage ?? DEFAULT_COVER_PAGE)
       // Geladene Anhänge nutzen, sonst alle Standard-Anhänge vorauswählen
       setAppendices(loaded.appendices?.length ? loaded.appendices : [...DEFAULT_APPENDICES])
@@ -110,8 +92,6 @@ export function FillerPage() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       values,
-      additionalSections,
-      contractParagraphs,
       coverPage,
       appendices,
     }
@@ -133,10 +113,10 @@ export function FillerPage() {
 
   async function handleExportDocx() {
     if (!template) return
-    setLoading('Word-Dokument wird erstellt...')
+    setLoading('Word-Dokumente werden erstellt...')
     setIsExporting(true)
     try {
-      await toDocx(template, resolvedValues, additionalSections, contractParagraphs, coverPage, appendices, template.name)
+      await toDocx(template, resolvedValues, coverPage, appendices, template.name)
       setSuccess(UI_MESSAGES.SUCCESS_EXPORT_DOCX)
       console.log(`DOCX-Export abgeschlossen: "${template.name}"`)
     } catch (err) {
@@ -257,7 +237,6 @@ export function FillerPage() {
                 [
                   { id: 'vertragspartner', label: 'Vertragspartner' },
                   { id: 'felder',    label: 'Platzhalter' },
-                  { id: 'paragraphen', label: '§§ Paragraphen' },
                   { id: 'anhaenge',  label: 'Anhänge' },
                 ] as { id: ActiveTab; label: string }[]
               ).map((tab) => (
@@ -460,19 +439,7 @@ export function FillerPage() {
                     onChange={setValues}
                   />
                 </div>
-                <TextSectionEditor
-                  sections={additionalSections}
-                  onChange={setAdditionalSections}
-                />
               </div>
-            )}
-
-            {/* ── Tab: §§ Paragraphen ── */}
-            {activeTab === 'paragraphen' && (
-              <ContractParagraphEditor
-                paragraphs={contractParagraphs}
-                onChange={setContractParagraphs}
-              />
             )}
 
             {/* ── Tab: Anhänge ── */}
@@ -625,8 +592,6 @@ export function FillerPage() {
               ref={previewRef}
               template={template}
               values={resolvedValues}
-              additionalSections={additionalSections}
-              contractParagraphs={contractParagraphs}
               coverPage={coverPage}
               appendices={appendices}
             />

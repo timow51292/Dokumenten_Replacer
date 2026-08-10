@@ -2,22 +2,23 @@
  * ==========================================
  * DATEI: components/filler/FilledPreview.tsx
  * ZWECK: Live-Vorschau — Dokument, Deckblatt oder einzelner Anhang.
+ *        Die Dokument-Vorschau wird per mammoth aus der Original-.docx erzeugt
+ *        (rein visuell — der eigentliche Export läuft unabhängig davon über
+ *        docxtemplater direkt auf der Original-Datei, siehe exportService.ts).
  *        getFullHtml() liefert den kompletten HTML-String für den PDF-Export.
  * ==========================================
  */
-import { useMemo, forwardRef, useState, useImperativeHandle } from 'react'
-import type { Template, TextSection, ContractParagraph, CoverPage, Appendix } from '../../types'
+import { useMemo, useEffect, useState, forwardRef, useImperativeHandle } from 'react'
+import mammoth from 'mammoth'
+import type { Template, CoverPage, Appendix } from '../../types'
 import { replacePlaceholders, markUnfilledPlaceholders } from '../../utils/placeholderUtils'
-import { styleToHtmlTag } from '../../utils/styleUtils'
-import { contractParagraphsToHtml, stripParagraphsFromHtml } from '../../utils/contractUtils'
 import { renderAppendixContent } from '../../utils/appendixUtils'
 import { renderCoverPageHtml } from '../../utils/coverPageUtils'
+import { base64ToArrayBuffer } from '../../utils/fileUtils'
 
 interface FilledPreviewProps {
   template: Template
   values: Record<string, string>
-  additionalSections: TextSection[]
-  contractParagraphs?: ContractParagraph[]
   coverPage?: CoverPage
   appendices?: Appendix[]
 }
@@ -44,26 +45,26 @@ type PreviewMode = 'deckblatt' | 'dokument' | string
  * für den PDF-Export abgerufen werden — kein DOM-Ref mehr.
  */
 export const FilledPreview = forwardRef<FilledPreviewHandle, FilledPreviewProps>(
-  ({ template, values, additionalSections, contractParagraphs = [], coverPage = DEFAULT_COVER_PAGE, appendices = [] }, ref) => {
+  ({ template, values, coverPage = DEFAULT_COVER_PAGE, appendices = [] }, ref) => {
     const [mode, setMode] = useState<PreviewMode>('dokument')
+    const [documentPreviewHtml, setDocumentPreviewHtml] = useState('')
+
+    useEffect(() => {
+      let cancelled = false
+      const arrayBuffer = base64ToArrayBuffer(template.fileData)
+      mammoth.convertToHtml({ arrayBuffer })
+        .then((result) => { if (!cancelled) setDocumentPreviewHtml(result.value) })
+        .catch((err) => {
+          console.error(`Vorschau konnte nicht erzeugt werden: ${err instanceof Error ? err.message : err}`)
+          if (!cancelled) setDocumentPreviewHtml('<p class="text-gray-400 italic">Keine Vorschau verfügbar.</p>')
+        })
+      return () => { cancelled = true }
+    }, [template.fileData])
 
     const filledHtml = useMemo(() => {
-      const cleanHtml = contractParagraphs.length > 0
-        ? stripParagraphsFromHtml(template.rawHtml)
-        : template.rawHtml
-      const base = replacePlaceholders(cleanHtml, values)
-      const sectionsHtml = additionalSections
-        .map((s) => {
-          const tag = styleToHtmlTag(s.style)
-          return `<${tag}>${s.content}</${tag}>`
-        })
-        .join('\n')
-      const paragraphsHtml = contractParagraphsToHtml(contractParagraphs, values)
-      const combined = base
-        + (sectionsHtml ? '\n' + sectionsHtml : '')
-        + (paragraphsHtml ? '\n' + paragraphsHtml : '')
-      return markUnfilledPlaceholders(combined)
-    }, [template.rawHtml, values, additionalSections, contractParagraphs])
+      const replaced = replacePlaceholders(documentPreviewHtml, values)
+      return markUnfilledPlaceholders(replaced)
+    }, [documentPreviewHtml, values])
 
     const coverHtml = useMemo(
       () => renderCoverPageHtml(coverPage),

@@ -14,8 +14,6 @@ export const ACTION_TYPES = {
   SET_ACTIVE_DRAFT: 'SET_ACTIVE_DRAFT',
   CLEAR_ACTIVE_DRAFT: 'CLEAR_ACTIVE_DRAFT',
   UPDATE_DRAFT_VALUES: 'UPDATE_DRAFT_VALUES',
-  UPDATE_DRAFT_SECTIONS: 'UPDATE_DRAFT_SECTIONS',
-  UPDATE_DRAFT_PARAGRAPHS: 'UPDATE_DRAFT_PARAGRAPHS',
   // UI
   SET_LOADING: 'SET_LOADING',
   CLEAR_LOADING: 'CLEAR_LOADING',
@@ -31,8 +29,6 @@ export type AppAction =
   | { type: 'SET_ACTIVE_DRAFT'; payload: DocumentDraft }
   | { type: 'CLEAR_ACTIVE_DRAFT' }
   | { type: 'UPDATE_DRAFT_VALUES'; payload: Record<string, string> }
-  | { type: 'UPDATE_DRAFT_SECTIONS'; payload: DocumentDraft['additionalSections'] }
-  | { type: 'UPDATE_DRAFT_PARAGRAPHS'; payload: DocumentDraft['contractParagraphs'] }
   | { type: 'SET_LOADING'; payload: string }
   | { type: 'CLEAR_LOADING' }
   | { type: 'SET_ERROR'; payload: string }

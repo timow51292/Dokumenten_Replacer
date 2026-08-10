@@ -48,22 +48,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       }
     }
 
-    case 'UPDATE_DRAFT_SECTIONS': {
-      if (!state.activeDraft) return state
-      return {
-        ...state,
-        activeDraft: { ...state.activeDraft, additionalSections: action.payload },
-      }
-    }
-
-    case 'UPDATE_DRAFT_PARAGRAPHS': {
-      if (!state.activeDraft) return state
-      return {
-        ...state,
-        activeDraft: { ...state.activeDraft, contractParagraphs: action.payload },
-      }
-    }
-
     case 'SET_LOADING':
       return { ...state, ui: { ...state.ui, isLoading: true, loadingMessage: action.payload } }
 

@@ -4,10 +4,9 @@
  * ZWECK: Alle TypeScript-Interfaces und -Typen der App
  * ==========================================
  */
-import { FIELD_TYPES, SECTION_STYLES } from '../constants'
+import { FIELD_TYPES } from '../constants'
 
 export type FieldType = (typeof FIELD_TYPES)[keyof typeof FIELD_TYPES]
-export type SectionStyle = (typeof SECTION_STYLES)[keyof typeof SECTION_STYLES]
 
 export interface DropdownConfig {
   readonly fieldType: 'dropdown'
@@ -36,13 +35,6 @@ export interface Placeholder {
   label: string
   config: FieldConfig
   occurrences: number
-}
-
-export interface TextSection {
-  id: string
-  content: string
-  style: SectionStyle
-  insertAfterToken?: string
 }
 
 /** Ein Mieter mit strukturierten Feldern */
@@ -124,43 +116,15 @@ export interface Appendix {
   fileName?: string
 }
 
-/** Tiefste Ebene: aa), bb) oder i., ii. */
-export interface ContractSubSubItem {
-  id: string
-  content: string
-}
-
-/** Zweite Ebene innerhalb einer Klausel: a), b), c) */
-export interface ContractSubItem {
-  id: string
-  content: string
-  subSubItems: ContractSubSubItem[]
-}
-
-/** Erste Ebene innerhalb eines Paragraphen: (1), (2), (3) */
-export interface ContractClause {
-  id: string
-  content: string
-  subItems: ContractSubItem[]
-}
-
-/** Paragraph: § 1 Mietgegenstand — Nummer wird aus Array-Position berechnet */
-export interface ContractParagraph {
-  id: string
-  title: string
-  clauses: ContractClause[]
-}
-
 export interface Template {
   id: string
   name: string
   createdAt: string
   updatedAt: string
   sourceFileName: string
-  rawHtml: string
+  /** Base64-kodierter Inhalt der Original-.docx-Datei (Quelle der Wahrheit für den Export) */
+  fileData: string
   placeholders: Placeholder[]
-  additionalSections: TextSection[]
-  contractParagraphs: ContractParagraph[]
   coverPage: CoverPage
   appendices: Appendix[]
 }
@@ -172,8 +136,6 @@ export interface DocumentDraft {
   createdAt: string
   updatedAt: string
   values: Record<string, string>
-  additionalSections: TextSection[]
-  contractParagraphs: ContractParagraph[]
   coverPage: CoverPage
   appendices: Appendix[]
 }
@@ -194,9 +156,11 @@ export interface AppState {
 }
 
 export type ParseResult = {
-  rawHtml: string
+  /** Base64-kodierter Inhalt der Original-.docx-Datei */
+  fileData: string
   placeholders: Placeholder[]
-  contractParagraphs: ContractParagraph[]
+  /** HTML-Vorschau (nur für Anzeige, hat keinen Einfluss auf den Export) */
+  previewHtml: string
 }
 
 export type FormulaValidationResult = {
