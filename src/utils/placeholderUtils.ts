@@ -1,7 +1,7 @@
 /**
  * ==========================================
  * DATEI: utils/placeholderUtils.ts
- * ZWECK: Extraktion und Deduplizierung von $$TOKEN-Platzhaltern aus HTML
+ * ZWECK: Extraktion und Deduplizierung von {{TOKEN}}-Platzhaltern aus HTML
  * ==========================================
  */
 import { v4 as uuidv4 } from 'uuid'
@@ -9,7 +9,7 @@ import { PLACEHOLDER_REGEX, FIELD_TYPES } from '../constants'
 import type { Placeholder } from '../types'
 
 /**
- * Extrahiert alle $$TOKEN-Platzhalter aus einem HTML-String.
+ * Extrahiert alle {{TOKEN}}-Platzhalter aus einem HTML-String.
  * Dedupliziert nach Token-Name (case-sensitive) und zählt Vorkommen.
  * @param html - HTML-String (z.B. mammoth-Output)
  * @returns Liste von Placeholder-Objekten mit Standardkonfiguration
@@ -40,8 +40,8 @@ export function extractPlaceholders(html: string): Placeholder[] {
 }
 
 /**
- * Ersetzt alle $$TOKEN-Vorkommen in einem HTML-String durch aufgelöste Werte.
- * Tokens ohne Wert bleiben als $$TOKEN stehen.
+ * Ersetzt alle {{TOKEN}}-Vorkommen in einem HTML-String durch aufgelöste Werte.
+ * Tokens ohne Wert bleiben als {{TOKEN}} stehen.
  * @param html - HTML-String mit Platzhaltern
  * @param values - Map von Token → Wert
  * @returns HTML-String mit ersetzten Platzhaltern
@@ -49,12 +49,12 @@ export function extractPlaceholders(html: string): Placeholder[] {
 export function replacePlaceholders(html: string, values: Record<string, string>): string {
   return html.replace(new RegExp(PLACEHOLDER_REGEX.source, PLACEHOLDER_REGEX.flags), (_match, token: string) => {
     const value = values[token]
-    return value !== undefined && value !== '' ? value : `$$${token}`
+    return value !== undefined && value !== '' ? value : `{{${token}}}`
   })
 }
 
 /**
- * Hebt noch nicht befüllte $$TOKEN-Reste visuell hervor (gelber Unterstrich).
+ * Hebt noch nicht befüllte {{TOKEN}}-Reste visuell hervor (gelber Unterstrich).
  * Wird nach replacePlaceholders auf den finalen HTML-String angewendet.
  * @param html - HTML-String (nach replacePlaceholders)
  * @returns HTML-String mit <mark>-Tags für offene Platzhalter
@@ -62,6 +62,6 @@ export function replacePlaceholders(html: string, values: Record<string, string>
 export function markUnfilledPlaceholders(html: string): string {
   return html.replace(
     new RegExp(PLACEHOLDER_REGEX.source, PLACEHOLDER_REGEX.flags),
-    (_match, token: string) => `<span class="placeholder-unfilled">$$${token}</span>`,
+    (_match, token: string) => `<span class="placeholder-unfilled">{{${token}}}</span>`,
   )
 }

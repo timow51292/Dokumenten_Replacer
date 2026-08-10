@@ -27,7 +27,7 @@ export function PlaceholderList({ placeholders, onChange }: PlaceholderListProps
   if (placeholders.length === 0) {
     return (
       <p className="text-sm text-gray-500 italic py-4">
-        Keine Platzhalter gefunden. Verwende $$TOKEN-Syntax im Dokument.
+        Keine Platzhalter gefunden. Verwende {'{{TOKEN}}'}-Syntax im Dokument.
       </p>
     )
   }

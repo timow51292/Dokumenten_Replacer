@@ -5,7 +5,7 @@
  * ==========================================
  */
 
-export const PLACEHOLDER_REGEX = /\$\$([\p{L}\p{N}_]+)/gu
+export const PLACEHOLDER_REGEX = /\{\{([\p{L}\p{N}_]+)\}\}/gu
 
 export const FIELD_TYPES = {
   DROPDOWN: 'dropdown',
@@ -28,7 +28,7 @@ export const LIMITS = {
 
 export const ACCEPTED_SOURCE_EXTENSIONS = ['.docx'] as const
 
-export const FORMULA_ALLOWED_CHARS_REGEX = /^[\s\w$+\-*/().]+$/
+export const FORMULA_ALLOWED_CHARS_REGEX = /^[\s\w{}+\-*/().]+$/
 
 export const EXPORT_FORMATS = {
   DOCX: 'docx',
@@ -47,7 +47,7 @@ export const UI_MESSAGES = {
   SUCCESS_EXPORT_PDF: 'PDF wurde exportiert.',
   ERROR_FILE_TOO_LARGE: `Datei zu groß. Maximum: ${5_000_000 / 1_000_000} MB.`,
   ERROR_UNSUPPORTED_FILE: 'Nur .docx Dateien werden unterstützt.',
-  ERROR_NO_PLACEHOLDERS: 'Keine Platzhalter ($$TOKEN) in der Datei gefunden.',
+  ERROR_NO_PLACEHOLDERS: 'Keine Platzhalter ({{TOKEN}}) in der Datei gefunden.',
   ERROR_CIRCULAR_FORMULA: 'Zirkuläre Abhängigkeit in Formeln erkannt.',
   ERROR_FORMULA_INVALID: 'Formel enthält ungültige Zeichen oder Syntax.',
   ERROR_STORAGE_QUOTA: 'Speicherplatz erschöpft.',

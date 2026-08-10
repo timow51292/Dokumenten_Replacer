@@ -29,16 +29,16 @@ export function FormulaEditor({ formula, knownTokens, onChange }: FormulaEditorP
         label="Formel"
         value={formula}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="z.B. $$Kaltmiete * 3"
+        placeholder="z.B. {{Kaltmiete}} * 3"
         error={formula && !validation.valid ? validation.errors[0] : undefined}
       />
       {formula && validation.valid && (
         <p className="text-xs text-green-600">
-          ✓ Gültige Formel — referenziert: {validation.referencedTokens.map((t) => `$$${t}`).join(', ') || 'keine Platzhalter'}
+          ✓ Gültige Formel — referenziert: {validation.referencedTokens.map((t) => `{{${t}}}`).join(', ') || 'keine Platzhalter'}
         </p>
       )}
       <p className="text-xs text-gray-500">
-        Erlaubte Operatoren: +, -, *, / und Klammern. Platzhalter mit $$NAME referenzieren.
+        Erlaubte Operatoren: +, -, *, / und Klammern. Platzhalter mit {'{{NAME}}'} referenzieren.
       </p>
     </div>
   )

@@ -39,7 +39,7 @@ export function FileUploadZone({ onFile, isLoading }: FileUploadZoneProps) {
 
   return (
     <div className="space-y-3">
-      <WarningBanner message="Hinweis: Ein $$PLATZHALTER darf nicht über eine Formatierungsgrenze in Word gehen (z.B. halb fett). Der gesamte Platzhalter muss in einem einheitlichen Textabschnitt stehen." />
+      <WarningBanner message="Hinweis: Ein {{PLATZHALTER}} darf nicht über eine Formatierungsgrenze in Word gehen (z.B. halb fett). Der gesamte Platzhalter muss in einem einheitlichen Textabschnitt stehen." />
 
       <div
         role="button"

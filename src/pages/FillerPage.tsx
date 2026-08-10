@@ -418,7 +418,7 @@ export function FillerPage() {
 
                   {coverPage.tenants.length > 0 && (
                     <p className="text-xs text-gray-400">
-                      Token <code className="bg-gray-100 px-1 rounded">$$MieterName</code> wird automatisch zu:{' '}
+                      Token <code className="bg-gray-100 px-1 rounded">{'{{MieterName}}'}</code> wird automatisch zu:{' '}
                       <span className="text-gray-600 font-medium">
                         {coverPage.tenants.map((t) => `${t.firstName} ${t.lastName}`.trim()).filter(Boolean).join(', ') || '—'}
                       </span>

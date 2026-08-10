@@ -102,7 +102,7 @@ export interface Appendix {
   id: string
   type: AppendixType
   title: string
-  /** Freitext-Inhalt mit $$TOKEN-Unterstützung (für text-basierte Anhänge) */
+  /** Freitext-Inhalt mit {{TOKEN}}-Unterstützung (für text-basierte Anhänge) */
   content: string
   /** Spalten-Header für type='table' (Legacy) */
   tableHeaders: string[]

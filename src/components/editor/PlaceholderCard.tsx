@@ -50,7 +50,7 @@ export function PlaceholderCard({ placeholder, allTokens, onChange }: Placeholde
     <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <span className="font-mono text-blue-700 font-medium text-sm">${`$${placeholder.token}`}</span>
+          <span className="font-mono text-blue-700 font-medium text-sm">{`{{${placeholder.token}}}`}</span>
           <span className="ml-2 text-xs text-gray-400">({placeholder.occurrences}× im Dokument)</span>
         </div>
       </div>

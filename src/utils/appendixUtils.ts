@@ -181,7 +181,7 @@ ${buildSignatureBlock(coverPage.tenants.length, landlord)}
 
 /**
  * Rendert den finalen HTML-Inhalt eines Anhangs.
- * Ersetzt $$TOKEN-Platzhalter und passt Unterschriftszeilen an die Mieteranzahl an.
+ * Ersetzt {{TOKEN}}-Platzhalter und passt Unterschriftszeilen an die Mieteranzahl an.
  * Verbleibende offene Platzhalter werden visuell hervorgehoben.
  * @param appendix - Der Anhang mit rohem content
  * @param values - Aufgelöste Platzhalter-Werte (aus dem Formular)
@@ -202,8 +202,8 @@ export function renderAppendixContent(
     VermieterAdresse: coverPage.landlordAddress,
   }
 
-  // Mieter-Token: bei einem Mieter → $$MieterName = "Vorname Nachname"
-  //               bei mehreren    → $$Mieter1Name, $$Mieter2Name, ...
+  // Mieter-Token: bei einem Mieter → {{MieterName}} = "Vorname Nachname"
+  //               bei mehreren    → {{Mieter1Name}}, {{Mieter2Name}}, ...
   if (tenantCount === 1) {
     const t = coverPage.tenants[0]
     mergedValues['MieterName'] = `${t.firstName} ${t.lastName}`.trim()
@@ -213,7 +213,7 @@ export function renderAppendixContent(
       mergedValues[`Mieter${i + 1}Name`] = `${t.firstName} ${t.lastName}`.trim()
       mergedValues[`Mieter${i + 1}Adresse`] = t.address
     })
-    // Fallback: $$MieterName → alle Namen kommagetrennt
+    // Fallback: {{MieterName}} → alle Namen kommagetrennt
     mergedValues['MieterName'] = coverPage.tenants
       .map((t) => `${t.firstName} ${t.lastName}`.trim())
       .join(', ')

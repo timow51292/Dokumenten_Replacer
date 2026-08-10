@@ -27,7 +27,7 @@ import { base64ToArrayBuffer } from '../utils/fileUtils'
 import { PDF_CONFIG } from '../constants'
 import type { Template, CoverPage, Appendix } from '../types'
 
-const PLACEHOLDER_DELIMITERS = { start: '$$', end: '$$' } as const
+const PLACEHOLDER_DELIMITERS = { start: '{{', end: '}}' } as const
 
 /**
  * Exportiert Deckblatt, befüllten Hauptvertrag und ausgewählte Anhänge als
@@ -65,7 +65,7 @@ export async function toDocx(
 }
 
 /**
- * Ersetzt alle $$TOKEN$$-Platzhalter direkt im OOXML der Original-.docx.
+ * Ersetzt alle {{TOKEN}}-Platzhalter direkt im OOXML der Original-.docx.
  * Formatierung außerhalb der Platzhalter-Stellen bleibt dabei unverändert.
  * @param template - Vorlage mit Base64-kodierter Original-.docx (fileData)
  * @param values - Aufgelöste Platzhalter-Werte
@@ -78,7 +78,7 @@ function renderContractDocx(template: Template, values: Record<string, string>):
     delimiters: PLACEHOLDER_DELIMITERS,
     paragraphLoop: true,
     linebreaks: true,
-    nullGetter: (part: { value: string }) => `$$${part.value}$$`,
+    nullGetter: (part: { value: string }) => `{{${part.value}}}`,
   })
 
   doc.render(values)

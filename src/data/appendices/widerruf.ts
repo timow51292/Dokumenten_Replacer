@@ -9,7 +9,7 @@ import type { Appendix } from '../../types'
 
 /**
  * Liefert die Standard-Widerrufsbelehrung als Appendix-Objekt.
- * Platzhalter wie $$VERMIETER_NAME werden beim Befüllen ersetzt.
+ * Platzhalter wie {{VERMIETER_NAME}} werden beim Befüllen ersetzt.
  */
 export function getDefaultWiderruf(): Appendix {
   return {

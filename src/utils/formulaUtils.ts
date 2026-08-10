@@ -17,7 +17,7 @@ type Token =
 
 /**
  * Validiert eine Formel-Eingabe und gibt alle referenzierten Token zurück.
- * @param formula - Formel-String, z.B. "$$Kaltmiete * 3"
+ * @param formula - Formel-String, z.B. "{{Kaltmiete}} * 3"
  * @param knownTokens - Liste aller bekannten Platzhalter-Token
  * @returns Validierungsergebnis mit Fehlern und referenzierten Tokens
  */
@@ -29,14 +29,14 @@ export function validateFormula(formula: string, knownTokens: string[]): Formula
   }
 
   if (!FORMULA_ALLOWED_CHARS_REGEX.test(formula)) {
-    errors.push('Formel enthält ungültige Zeichen. Erlaubt: $$TOKEN, Zahlen, +, -, *, /, (, )')
+    errors.push('Formel enthält ungültige Zeichen. Erlaubt: {{TOKEN}}, Zahlen, +, -, *, /, (, )')
   }
 
   const referencedTokens = extractFormulaTokens(formula)
 
   const unknownTokens = referencedTokens.filter((t) => !knownTokens.includes(t))
   if (unknownTokens.length > 0) {
-    errors.push(`Unbekannte Platzhalter: ${unknownTokens.map((t) => `$$${t}`).join(', ')}`)
+    errors.push(`Unbekannte Platzhalter: ${unknownTokens.map((t) => `{{${t}}}`).join(', ')}`)
   }
 
   try {
@@ -69,9 +69,9 @@ export function evaluateFormula(formula: string, values: Record<string, string>)
 }
 
 /**
- * Extrahiert alle referenzierten $$TOKEN-Namen aus einer Formel.
+ * Extrahiert alle referenzierten {{TOKEN}}-Namen aus einer Formel.
  * @param formula - Formel-String
- * @returns Liste von Token-Namen (ohne $$)
+ * @returns Liste von Token-Namen (ohne {{ }})
  */
 export function extractFormulaTokens(formula: string): string[] {
   const tokens: string[] = []
@@ -124,16 +124,16 @@ export function detectCircularDependencies(formulaMap: Map<string, string>): str
 // ── Interne Hilfsfunktionen ──────────────────────────────────────────────────
 
 /**
- * Ersetzt alle $$TOKEN in der Formel durch ihre numerischen Werte.
+ * Ersetzt alle {{TOKEN}} in der Formel durch ihre numerischen Werte.
  */
 function resolveTokens(formula: string, values: Record<string, string>): string {
   return formula.replace(
     new RegExp(PLACEHOLDER_REGEX.source, PLACEHOLDER_REGEX.flags),
     (_match, token: string) => {
       const raw = values[token]
-      if (raw === undefined || raw === '') throw new Error(`Kein Wert für $$${token}`)
+      if (raw === undefined || raw === '') throw new Error(`Kein Wert für {{${token}}}`)
       const num = Number(raw)
-      if (isNaN(num)) throw new Error(`$$${token} ist keine Zahl: "${raw}"`)
+      if (isNaN(num)) throw new Error(`{{${token}}} ist keine Zahl: "${raw}"`)
       return String(num)
     },
   )

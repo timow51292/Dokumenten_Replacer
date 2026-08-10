@@ -63,7 +63,7 @@ function extractDocumentXmlText(arrayBuffer: ArrayBuffer): string {
 
 /**
  * Extrahiert und verkettet den Text aller <w:t>-Knoten aus dem Word-XML.
- * Ein $$TOKEN$$ muss vollständig innerhalb eines <w:t>-Knotens stehen, um erkannt
+ * Ein {{TOKEN}} muss vollständig innerhalb eines <w:t>-Knotens stehen, um erkannt
  * zu werden (siehe Hinweis in FileUploadZone) — Knoten werden hier mit Zeilenumbruch
  * getrennt, damit über Knotengrenzen hinweg kein falscher Platzhalter entsteht.
  * @param xml - Roher Inhalt von word/document.xml
