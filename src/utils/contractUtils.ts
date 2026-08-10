@@ -110,13 +110,14 @@ function paragraphToHtml(
 ): string {
   const parNum = parIndex + 1
   const title = replacePlaceholders(escapeHtml(paragraph.title), values)
-  const heading = `<p class="contract-paragraph-heading">§ ${parNum} ${title}</p>`
+  // div statt p damit .contract-page p { justify } nicht greift
+  const heading = `<div class="contract-paragraph-heading">§ ${parNum} ${title}</div>`
 
   const clausesHtml = paragraph.clauses
     .map((clause, clauseIndex) => clauseToHtml(clause, clauseIndex, values))
     .join('\n')
 
-  return `${heading}\n${clausesHtml}`
+  return `<div class="contract-paragraph-block">${heading}\n${clausesHtml}</div>`
 }
 
 /**
@@ -175,6 +176,31 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/\n/g, '<br>')
+}
+
+// ── HTML-Strip-Helfer ─────────────────────────────────────────────────────────
+
+/**
+ * Entfernt alle Block-Elemente ab dem ersten §-Element aus einem HTML-String.
+ * Wird in der Vorschau als Migrations-Fallback genutzt wenn rawHtml noch
+ * §-Klauseln enthält die bereits als contractParagraphs extrahiert wurden.
+ * @param html - Roh-HTML
+ * @returns HTML ohne §-Paragraph-Blöcke
+ */
+export function stripParagraphsFromHtml(html: string): string {
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(`<body>${html}</body>`, 'text/html')
+  const PARA_START_RE = /^§/u
+
+  const children = Array.from(doc.body.children)
+  let inside = false
+  const toRemove: Element[] = []
+  for (const child of children) {
+    if (PARA_START_RE.test((child.textContent ?? '').trim())) inside = true
+    if (inside) toRemove.push(child)
+  }
+  for (let i = toRemove.length - 1; i >= 0; i--) toRemove[i].remove()
+  return doc.body.innerHTML
 }
 
 // ── §-Parser ──────────────────────────────────────────────────────────────────

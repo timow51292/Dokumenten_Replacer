@@ -90,24 +90,39 @@ function getExtension(filename: string): string {
 }
 
 /**
- * Entfernt alle Block-Elemente aus dem HTML, die §-Paragraphen enthalten.
- * Wird aufgerufen wenn §-Erkennung erfolgreich war, um Dopplungen in der Vorschau zu vermeiden.
+ * Entfernt alle Block-Elemente die zu §-Paragraphen gehören aus dem HTML.
+ * Strategie: Ab dem ersten Element das mit "§" beginnt werden alle nachfolgenden
+ * Elemente bis zum nächsten §-Heading (ausschließlich) als Klausel-Inhalt betrachtet
+ * und entfernt. Vorangehender Inhalt (Dokumentkopf etc.) bleibt erhalten.
  * @param html - Roh-HTML von mammoth
- * @returns HTML ohne §-Blöcke
+ * @returns HTML ohne §-Paragraph-Blöcke
  */
 function stripContractParagraphsFromHtml(html: string): string {
   const parser = new DOMParser()
   const doc = parser.parseFromString(`<body>${html}</body>`, 'text/html')
-  const PARA_RE = /^§/u
+  const PARA_START_RE = /^§/u
 
-  // Elemente rückwärts entfernen, damit der Index stabil bleibt
   const children = Array.from(doc.body.children)
-  for (let i = children.length - 1; i >= 0; i--) {
-    const text = (children[i].textContent ?? '').trim()
-    if (PARA_RE.test(text)) {
-      children[i].remove()
+  let insideParagraph = false
+
+  // Vorwärts iterieren: sobald ein §-Element gefunden wird, alle folgenden entfernen
+  // bis zum Ende (da §-Paragraphen immer am Ende des Dokuments stehen)
+  const toRemove: Element[] = []
+  for (const child of children) {
+    const text = (child.textContent ?? '').trim()
+    if (PARA_START_RE.test(text)) {
+      insideParagraph = true
+    }
+    if (insideParagraph) {
+      toRemove.push(child)
     }
   }
+
+  // Rückwärts entfernen für Index-Stabilität
+  for (let i = toRemove.length - 1; i >= 0; i--) {
+    toRemove[i].remove()
+  }
+
   return doc.body.innerHTML
 }
 

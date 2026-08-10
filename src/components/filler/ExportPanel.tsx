@@ -4,11 +4,9 @@
  * ZWECK: Buttons zum Speichern als Entwurf, .docx und .pdf
  * ==========================================
  */
-import type { RefObject } from 'react'
 import { Button } from '../common/Button'
 
 interface ExportPanelProps {
-  previewRef: RefObject<HTMLDivElement | null>
   onSaveDraft: () => Promise<void>
   onExportDocx: () => Promise<void>
   onExportPdf: () => Promise<void>
@@ -17,11 +15,6 @@ interface ExportPanelProps {
 
 /**
  * Panel mit drei Aktions-Buttons: Entwurf, .docx, PDF.
- * @param previewRef - Ref auf den DOM-Node der Vorschau (für html2canvas)
- * @param onSaveDraft - Entwurf als JSON speichern
- * @param onExportDocx - Als .docx exportieren
- * @param onExportPdf - Als PDF exportieren
- * @param isLoading - Deaktiviert alle Buttons während eines Exports
  */
 export function ExportPanel({ onSaveDraft, onExportDocx, onExportPdf, isLoading }: ExportPanelProps) {
   return (

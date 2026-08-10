@@ -9,25 +9,35 @@
 }
 
 /* ── A4-Mietvertrag Vorschau ──────────────────────────────────────────────── */
+/*
+ * Seitenränder nach DIN 5008 / juristischer Praxis:
+ *   oben:   25 mm  (Briefkopfbereich)
+ *   unten:  20 mm
+ *   links:  30 mm  (Lochungsrand / Bindung)
+ *   rechts: 20 mm
+ */
 .contract-page {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   line-height: 1.5;
   color: #000;
   background: #fff;
-  /* DIN A4: 210mm × 297mm — Seitenränder 2,5 cm */
   width: 210mm;
   min-height: 297mm;
-  padding: 25mm 25mm 20mm 25mm;
+  padding: 25mm 20mm 20mm 30mm;
   box-sizing: border-box;
   margin: 0 auto;
+  /* Seitenumbrüche im PDF: neuer Block beginnt auf neuer Seite wenn nötig */
+  page-break-inside: auto;
 }
 
-/* Überschriften im Vertrag — immer zentriert */
+/* ── Überschriften (aus rawHtml) — immer zentriert ── */
 .contract-page h1,
 .contract-page h2,
 .contract-page h3 {
   text-align: center;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .contract-page h1 {
@@ -54,61 +64,76 @@
   margin-bottom: 4pt;
 }
 
-/* Fließtext-Absätze */
+/* ── Fließtext-Absätze ── */
 .contract-page p {
   margin-top: 0;
   margin-bottom: 6pt;
   text-align: justify;
   hyphens: auto;
+  orphans: 3;
+  widows: 3;
 }
 
-/* Paragraph-Überschrift: § 1 Mietgegenstand */
-.contract-page .contract-paragraph-heading,
-p.contract-paragraph-heading {
+/* ── Paragraph-Block: bleibt zusammen, kein Seitenriss mitten im § ── */
+.contract-paragraph-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 6pt;
+}
+
+/* ── Paragraph-Überschrift: § 1 Mietgegenstand — zentriert, fett, unterstrichen ── */
+.contract-paragraph-heading {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   font-weight: bold;
-  text-align: left;
+  text-align: center !important;
   margin-top: 20pt;
-  margin-bottom: 6pt;
+  margin-bottom: 8pt;
   text-decoration: underline;
-  text-justify: auto;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
-/* Klausel-Ebene: (1), (2) */
+/* ── Klausel-Ebene: (1), (2) ── */
 .contract-clause {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   line-height: 1.5;
+  margin-top: 0;
   margin-bottom: 6pt;
   text-align: justify;
   hyphens: auto;
-  padding-left: 0;
+  orphans: 3;
+  widows: 3;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
-/* Sub-Item-Ebene: a), b) */
+/* ── Sub-Item-Ebene: a), b) ── */
 .contract-subitem {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   line-height: 1.5;
+  margin-top: 0;
   margin-bottom: 3pt;
-  padding-left: 20pt;
+  padding-left: 16pt;
   text-align: justify;
   hyphens: auto;
 }
 
-/* Sub-Sub-Item-Ebene: aa), bb) oder i., ii. */
+/* ── Sub-Sub-Item-Ebene: i., ii. ── */
 .contract-subsubitem {
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   line-height: 1.5;
+  margin-top: 0;
   margin-bottom: 3pt;
-  padding-left: 40pt;
+  padding-left: 32pt;
   text-align: justify;
   hyphens: auto;
 }
 
-/* Unvollständige Platzhalter hervorheben */
+/* ── Unvollständige Platzhalter hervorheben ── */
 .contract-page .placeholder-unfilled {
   background-color: #fef9c3;
   border-bottom: 1px dashed #ca8a04;
@@ -118,7 +143,7 @@ p.contract-paragraph-heading {
 @media print {
   .contract-page {
     width: 210mm;
-    padding: 25mm 25mm 20mm 25mm;
+    padding: 25mm 20mm 20mm 30mm;
     box-shadow: none;
   }
 }

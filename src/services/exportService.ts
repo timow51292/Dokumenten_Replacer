@@ -80,43 +80,42 @@ export async function toDocx(
 }
 
 /**
- * Exportiert die befüllte Vorschau als PDF (Download via html2canvas + jsPDF).
- * Der Node wird in einen temporären, außerhalb des Viewports liegenden Container
- * geklont, damit Scroll- und Overflow-Beschränkungen das Rendering nicht stören.
- * @param previewNode - DOM-Node der FilledPreview-Komponente (der ref-Wrapper)
+ * Exportiert HTML-Inhalt als PDF via html2canvas + jsPDF.
+ * Rendert den übergebenen HTML-String in einen frischen temporären Container —
+ * kein DOM-Clone, keine Viewport-/Overflow-Abhängigkeiten.
+ * @param fullHtml - Fertiger HTML-String mit allen Seiten (inkl. contract-page-Klassen)
  * @param filename - Ziel-Dateiname (ohne .pdf)
  */
-export async function toPdf(previewNode: HTMLElement, filename: string): Promise<void> {
-  // Temporärer Render-Container: außerhalb des sichtbaren Bereichs, volle Breite
-  const renderWidth = previewNode.scrollWidth
-  const renderHeight = previewNode.scrollHeight
+export async function toPdf(fullHtml: string, filename: string): Promise<void> {
+  // A4 in Pixel bei 96 dpi: 210mm = 794px
+  const A4_WIDTH_PX = 794
 
   const container = document.createElement('div')
   container.style.cssText = [
     'position:fixed',
-    'left:-9999px',
+    'left:-99999px',
     'top:0',
-    `width:${renderWidth}px`,
-    `height:${renderHeight}px`,
+    `width:${A4_WIDTH_PX}px`,
     'overflow:visible',
     'background:#fff',
-    'z-index:-1',
   ].join(';')
-
-  const clone = previewNode.cloneNode(true) as HTMLElement
-  clone.style.cssText = `width:${renderWidth}px;height:${renderHeight}px;overflow:visible;`
-  container.appendChild(clone)
+  container.innerHTML = fullHtml
   document.body.appendChild(container)
+
+  // Warten bis der Browser die Styles angewendet hat
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+
+  const renderHeight = container.scrollHeight
 
   let canvas: HTMLCanvasElement | null = null
   try {
-    canvas = await html2canvas(clone, {
+    canvas = await html2canvas(container, {
       scale: PDF_CONFIG.CANVAS_SCALE,
       useCORS: true,
       backgroundColor: '#ffffff',
-      width: renderWidth,
+      width: A4_WIDTH_PX,
       height: renderHeight,
-      windowWidth: renderWidth,
+      windowWidth: A4_WIDTH_PX,
       windowHeight: renderHeight,
       scrollX: 0,
       scrollY: 0,
@@ -133,7 +132,7 @@ export async function toPdf(previewNode: HTMLElement, filename: string): Promise
 
   const pageWidthMm = pdf.internal.pageSize.getWidth()
   const pageHeightMm = pdf.internal.pageSize.getHeight()
-  const pxPerMm = renderWidth / pageWidthMm
+  const pxPerMm = A4_WIDTH_PX / pageWidthMm
   const totalHeightMm = renderHeight / pxPerMm
 
   let offsetMm = 0

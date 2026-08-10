@@ -7,6 +7,7 @@
 import { useState, useRef, useMemo } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { loadTemplate, saveDraft, isFileSystemAccessSupported } from '../services/storageService'
+import { extractContractParagraphs } from '../utils/contractUtils'
 import { saveLandlordProfile, loadLandlordProfile } from '../services/landlordStorage'
 import { toDocx, toPdf } from '../services/exportService'
 import { resolveAllValues } from '../services/calculationService'
@@ -19,7 +20,7 @@ import { TextSectionEditor } from '../components/filler/TextSectionEditor'
 import { ContractParagraphEditor } from '../components/filler/ContractParagraphEditor'
 import { InventarEditor } from '../components/filler/InventarEditor'
 import { CustomAppendixUpload } from '../components/filler/CustomAppendixUpload'
-import { FilledPreview } from '../components/filler/FilledPreview'
+import { FilledPreview, type FilledPreviewHandle } from '../components/filler/FilledPreview'
 import { ExportPanel } from '../components/filler/ExportPanel'
 import { Button } from '../components/common/Button'
 import { WarningBanner } from '../components/common/WarningBanner'
@@ -55,7 +56,7 @@ export function FillerPage() {
   const [expandedAppendix, setExpandedAppendix] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
 
-  const previewRef = useRef<HTMLDivElement>(null)
+  const previewRef = useRef<FilledPreviewHandle>(null)
 
   const resolvedValues = useMemo(
     () => (template ? resolveAllValues(template.placeholders, values) : {}),
@@ -75,7 +76,18 @@ export function FillerPage() {
       }
       setValues(defaults)
       setAdditionalSections(loaded.additionalSections ?? [])
-      setContractParagraphs(loaded.contractParagraphs ?? [])
+
+      // Migrations-Fallback: ältere Vorlagen haben contractParagraphs noch nicht extrahiert
+      // → live aus rawHtml neu extrahieren und rawHtml davon bereinigen
+      let paragraphs = loaded.contractParagraphs ?? []
+      if (paragraphs.length === 0 && loaded.rawHtml) {
+        paragraphs = extractContractParagraphs(loaded.rawHtml)
+        if (paragraphs.length > 0) {
+          console.log(`Migration: ${paragraphs.length} Paragraphen live aus rawHtml extrahiert`)
+        }
+      }
+      setContractParagraphs(paragraphs)
+
       setCoverPage(loaded.coverPage ?? DEFAULT_COVER_PAGE)
       // Geladene Anhänge nutzen, sonst alle Standard-Anhänge vorauswählen
       setAppendices(loaded.appendices?.length ? loaded.appendices : [...DEFAULT_APPENDICES])
@@ -141,7 +153,8 @@ export function FillerPage() {
     setLoading('PDF wird erstellt...')
     setIsExporting(true)
     try {
-      await toPdf(previewRef.current, template.name)
+      const fullHtml = previewRef.current.getFullHtml()
+      await toPdf(fullHtml, template.name)
       setSuccess(UI_MESSAGES.SUCCESS_EXPORT_PDF)
       console.log(`PDF-Export abgeschlossen: "${template.name}"`)
     } catch (err) {
@@ -603,7 +616,6 @@ export function FillerPage() {
           {/* ── Rechte Spalte: 8/12 ≈ 67 % ── */}
           <div className="xl:col-span-8 space-y-4 xl:sticky xl:top-4">
             <ExportPanel
-              previewRef={previewRef}
               onSaveDraft={handleSaveDraft}
               onExportDocx={handleExportDocx}
               onExportPdf={handleExportPdf}

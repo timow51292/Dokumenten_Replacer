@@ -2,14 +2,14 @@
  * ==========================================
  * DATEI: components/filler/FilledPreview.tsx
  * ZWECK: Live-Vorschau — Dokument, Deckblatt oder einzelner Anhang.
- *        exportRef zeigt immer auf alle Seiten (für PDF/DOCX-Export).
+ *        getFullHtml() liefert den kompletten HTML-String für den PDF-Export.
  * ==========================================
  */
-import { useMemo, forwardRef, useState, useRef, useImperativeHandle } from 'react'
+import { useMemo, forwardRef, useState, useImperativeHandle } from 'react'
 import type { Template, TextSection, ContractParagraph, CoverPage, Appendix } from '../../types'
 import { replacePlaceholders, markUnfilledPlaceholders } from '../../utils/placeholderUtils'
 import { styleToHtmlTag } from '../../utils/styleUtils'
-import { contractParagraphsToHtml } from '../../utils/contractUtils'
+import { contractParagraphsToHtml, stripParagraphsFromHtml } from '../../utils/contractUtils'
 import { renderAppendixContent } from '../../utils/appendixUtils'
 import { renderCoverPageHtml } from '../../utils/coverPageUtils'
 
@@ -20,6 +20,11 @@ interface FilledPreviewProps {
   contractParagraphs?: ContractParagraph[]
   coverPage?: CoverPage
   appendices?: Appendix[]
+}
+
+/** Öffentliche Methoden die über den ref zugänglich sind */
+export interface FilledPreviewHandle {
+  getFullHtml: () => string
 }
 
 const DEFAULT_COVER_PAGE: CoverPage = {
@@ -35,21 +40,18 @@ type PreviewMode = 'deckblatt' | 'dokument' | string
 
 /**
  * Rendert Deckblatt, Dokument und Anhänge als umschaltbare A4-Vorschau.
- * Das ref (forwardRef) zeigt immer auf den unsichtbaren Gesamt-Container —
- * damit ist der PDF/DOCX-Export immer vollständig, egal welche Seite gerade angezeigt wird.
+ * Über den ref (FilledPreviewHandle) kann der vollständige HTML-String
+ * für den PDF-Export abgerufen werden — kein DOM-Ref mehr.
  */
-export const FilledPreview = forwardRef<HTMLDivElement, FilledPreviewProps>(
+export const FilledPreview = forwardRef<FilledPreviewHandle, FilledPreviewProps>(
   ({ template, values, additionalSections, contractParagraphs = [], coverPage = DEFAULT_COVER_PAGE, appendices = [] }, ref) => {
     const [mode, setMode] = useState<PreviewMode>('dokument')
 
-    // Interner Ref auf den unsichtbaren Gesamt-Export-Container
-    const fullExportRef = useRef<HTMLDivElement>(null)
-
-    // Der nach außen weitergegebene ref zeigt auf den Gesamt-Export-Container
-    useImperativeHandle(ref, () => fullExportRef.current as HTMLDivElement)
-
     const filledHtml = useMemo(() => {
-      const base = replacePlaceholders(template.rawHtml, values)
+      const cleanHtml = contractParagraphs.length > 0
+        ? stripParagraphsFromHtml(template.rawHtml)
+        : template.rawHtml
+      const base = replacePlaceholders(cleanHtml, values)
       const sectionsHtml = additionalSections
         .map((s) => {
           const tag = styleToHtmlTag(s.style)
@@ -83,61 +85,58 @@ export const FilledPreview = forwardRef<HTMLDivElement, FilledPreviewProps>(
       return renderedAppendices.find((a) => a.id === mode)?.html ?? ''
     }, [mode, coverHtml, filledHtml, renderedAppendices])
 
-    // Alle Seiten in einem Block (für Einzel-Vorschau im Vollbild-Modus 'dokument')
-    const allPagesBlock = (
-      <>
-        <div className="contract-page shadow-md mb-6"
-          dangerouslySetInnerHTML={{ __html: coverHtml }}
-        />
-        <div className="contract-page shadow-md"
-          dangerouslySetInnerHTML={{ __html: filledHtml }}
-        />
-        {renderedAppendices.map((a) => (
-          <div
-            key={a.id}
-            className="contract-page shadow-md mt-6"
-            dangerouslySetInnerHTML={{ __html: a.html }}
-          />
-        ))}
-      </>
-    )
+    // Vollständiger HTML-String aller Seiten für PDF-Export
+    useImperativeHandle(ref, () => ({
+      getFullHtml: () => {
+        const wrapPage = (html: string, extraClass = '') =>
+          `<div class="contract-page${extraClass ? ' ' + extraClass : ''}" style="page-break-after:always;">${html}</div>`
+        const pages = [
+          wrapPage(coverHtml),
+          wrapPage(filledHtml),
+          ...renderedAppendices.map((a) => wrapPage(a.html)),
+        ]
+        return pages.join('\n')
+      },
+    }))
 
     return (
-      <>
-        {/* ── Unsichtbarer Gesamt-Export-Container (immer gerendert) ── */}
-        <div
-          ref={fullExportRef}
-          aria-hidden="true"
-          style={{ position: 'fixed', left: '-9999px', top: 0, pointerEvents: 'none', zIndex: -1 }}
-        >
-          {allPagesBlock}
+      <div className="border border-gray-200 rounded-lg bg-white overflow-hidden flex flex-col">
+
+        {/* Tab-Leiste */}
+        <div className="flex items-center gap-0 border-b border-gray-200 bg-gray-50 overflow-x-auto">
+          <PreviewTab id="deckblatt" label="Deckblatt"   active={mode === 'deckblatt'} onClick={setMode} />
+          <PreviewTab id="dokument"  label="Alle Seiten" active={mode === 'dokument'}  onClick={setMode} />
+          {renderedAppendices.map((a) => (
+            <PreviewTab key={a.id} id={a.id} label={a.title} active={mode === a.id} onClick={setMode} />
+          ))}
         </div>
 
-        {/* ── Sichtbare Vorschau ── */}
-        <div className="border border-gray-200 rounded-lg bg-white overflow-hidden flex flex-col">
-
-          {/* Tab-Leiste */}
-          <div className="flex items-center gap-0 border-b border-gray-200 bg-gray-50 overflow-x-auto">
-            <PreviewTab id="deckblatt" label="Deckblatt" active={mode === 'deckblatt'} onClick={setMode} />
-            <PreviewTab id="dokument"  label="Alle Seiten" active={mode === 'dokument'}  onClick={setMode} />
-            {renderedAppendices.map((a) => (
-              <PreviewTab key={a.id} id={a.id} label={a.title} active={mode === a.id} onClick={setMode} />
-            ))}
-          </div>
-
-          {/* Seiteninhalt */}
-          <div className="overflow-auto bg-gray-100 p-6">
-            {mode === 'dokument' ? (
-              <div>{allPagesBlock}</div>
-            ) : (
-              <div
-                className="contract-page shadow-md"
-                dangerouslySetInnerHTML={{ __html: activeHtml }}
+        {/* Seiteninhalt */}
+        <div className="overflow-auto bg-gray-100 p-6">
+          {mode === 'dokument' ? (
+            <div>
+              <div className="contract-page shadow-md mb-6"
+                dangerouslySetInnerHTML={{ __html: coverHtml }}
               />
-            )}
-          </div>
+              <div className="contract-page shadow-md"
+                dangerouslySetInnerHTML={{ __html: filledHtml }}
+              />
+              {renderedAppendices.map((a) => (
+                <div
+                  key={a.id}
+                  className="contract-page shadow-md mt-6"
+                  dangerouslySetInnerHTML={{ __html: a.html }}
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              className="contract-page shadow-md"
+              dangerouslySetInnerHTML={{ __html: activeHtml }}
+            />
+          )}
         </div>
-      </>
+      </div>
     )
   },
 )
